@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% load dashboards %}
+{% block title %}SLOP{% endblock %}
+{% block scripts %}{% include "dashboards/_chart_scripts.html" %}{% endblock %}
+{% block content %}
+{% with day=report.day balance=report.balance %}
+<header class="encabezado">
+  <h2>Informe diario de SLOP</h2>
+  <p class="ayuda">La generación de SLOP de un día, en barriles, con los movimientos de ROMSS: inventario, entregas, lo recibido de las plantas, lo recuperado en los colectores y los drenajes. Reemplaza la hoja «Jefatura Turno».</p>
+</header>
+
+<form class="filtros filtros--fecha" method="get" data-autosubmit>
+  <a class="boton boton--secundario" href="?dia={{ previous_day|date:'Y-m-d' }}" aria-label="Día anterior">←</a>
+  <div class="campo">
+    <label for="dia">Día</label>
+    <input id="dia" type="date" name="dia" value="{{ day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" required>
+  </div>
+  {% if next_day %}<a class="boton boton--secundario" href="?dia={{ next_day|date:'Y-m-d' }}" aria-label="Día siguiente">→</a>{% endif %}
+  {% if day != yesterday %}<a class="enlace-hoy" href="?">Ayer</a>{% endif %}
+  <noscript><button type="submit" class="boton boton--secundario">Ver</button></noscript>
+</form>
+
+{% if report.missing_variables %}
+  <p class="aviso aviso--error">
+    Faltan en el catálogo estas variables de ROMSS, así que sus totales no se calculan:
+    {% for item in report.missing_variables %}{{ item.point }} · {{ item.parameter }}{% if not forloop.last %}; {% endif %}{% endfor %}.
+  </p>
+{% endif %}
+
+<section class="tarjeta panel resumen">
+  <header class="panel__encabezado panel__encabezado--acciones">
+    <p class="ayuda">
+      {{ day|date:"l" }} {{ day|date:"Y-m-d" }}{% if day == today %} · hoy: ROMSS todavía no cierra el día{% endif %}
+      {% with missing=report.missing_today|length %}
+        {% if missing == 24 %}
+          · <span class="alerta">sin datos del día</span>
+        {% elif missing %}
+          · <span class="alerta">falta{{ missing|pluralize:"n" }} {{ missing }} dato{{ missing|pluralize }} del día</span>
+        {% else %}
+          · los 24 datos del día están completos
+        {% endif %}
+      {% endwith %}
+    </p>
+    <a class="boton boton--secundario" href="{% url 'slop_export' %}?dia={{ day|date:'Y-m-d' }}">Exportar a Excel</a>
+  </header>
+  {% if report.missing_today and report.missing_today|length < 24 %}
+    <p class="ayuda panel__pie">
+      Sin dato ese día: {% for item in report.missing_today %}{{ item.point }} · {{ item.parameter }}{% if item in report.suspect_today %} (hay un valor dudoso del histórico, fuera del rango físico){% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}.
+      Mientras falten, los totales que los usan quedan vacíos{% if report.suspect_today %}; el administrador corrige o borra los dudosos desde la captura{% endif %}.
+    </p>
+  {% endif %}
+</section>
+
+<section class="tarjeta panel" aria-labelledby="slop-cuadro">
+  <header class="panel__encabezado">
+    <h3 id="slop-cuadro">Generación de SLOP (bbl)</h3>
+    <p class="ayuda">El mes y el año van hasta el día elegido. Los promedios y los totales solo usan los días con datos{% if report.window %} · ventana del inventario: {% if report.window.min_value is not None %}{{ report.window.min_value|amount:0 }} – {% else %}≤ {% endif %}{{ report.window.max_value|amount:0 }} bbl{% endif %}.</p>
+  </header>
+  <div class="tabla-desplazable">
+    <table class="tabla tabla--slop">
+      <thead>
+        <tr>
+          <th scope="col" rowspan="2">Concepto</th>
+          <th scope="col" rowspan="2" class="num">{{ day|date:"Y-m-d" }}</th>
+          <th scope="col" rowspan="2" class="num">{{ previous_day|date:"Y-m-d" }}</th>
+          <th scope="colgroup" colspan="2" class="num">{{ day|date:"F" }}</th>
+          <th scope="colgroup" colspan="2" class="num">{{ day|date:"Y" }}</th>
+        </tr>
+        <tr>
+          <th scope="col" class="num">Promedio día</th>
+          <th scope="col" class="num">Total mes</th>
+          <th scope="col" class="num">Promedio día</th>
+          <th scope="col" class="num">Total año</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in report.lines %}
+          <tr class="{% if row.line.level %}fila-detalle{% else %}fila-total{% endif %}">
+            <th scope="row">{{ row.line.label }}{% if forloop.first and report.inventory_out_of_window %} <span class="alerta">fuera de la ventana</span>{% endif %}</th>
+            {% if row.day is None %}<td class="num sin-datos" title="Incompleto: falta algún dato del día">—</td>{% else %}<td class="num">{{ row.day|amount }}</td>{% endif %}
+            {% if row.previous is None %}<td class="num sin-datos" title="Incompleto: falta algún dato del día">—</td>{% else %}<td class="num">{{ row.previous|amount }}</td>{% endif %}
+            {% for summary in row.periods %}
+              <td class="num">{% if summary.mean is None %}<span class="sin-datos">—</span>{% else %}{{ summary.mean|amount }}{% endif %}{% if summary.missing %}<span class="cuando">faltan {{ summary.missing }} día{{ summary.missing|pluralize }}</span>{% endif %}</td>
+              <td class="num">{% if not row.line.summed %}<span class="sin-datos" title="El inventario no se suma">·</span>{% elif summary.total is None %}<span class="sin-datos">—</span>{% else %}{{ summary.total|amount }}{% endif %}</td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="ayuda panel__pie">
+    Producción neta = inventario del día − inventario del día anterior + total entregado (a plantas, combustóleo y gasóleo). Puede ser negativa.
+    «—»: falta algún dato del día, así que ese total no se calcula; 0 quiere decir que no hubo movimiento.
+  </p>
+</section>
+
+<div class="rejilla-paneles">
+  <section class="tarjeta panel" aria-labelledby="slop-cuadre">
+    <header class="panel__encabezado">
+      <h3 id="slop-cuadre">Cuadre del día</h3>
+      <p class="ayuda">La variación del inventario debe ser igual a lo recuperado menos lo drenado y lo entregado.</p>
+    </header>
+    <table class="tabla tabla--cuadre">
+      <tbody>
+        <tr><th scope="row">Variación del inventario</th><td class="num">{% if balance.change is None %}<span class="sin-datos">—</span>{% else %}{{ balance.change|amount }}{% endif %}</td></tr>
+        <tr><th scope="row">− Recuperado de plantas</th><td class="num">{% if balance.received is None %}<span class="sin-datos">—</span>{% else %}{{ balance.received|amount }}{% endif %}</td></tr>
+        <tr><th scope="row">− Recuperado en colectores</th><td class="num">{% if balance.recovered is None %}<span class="sin-datos">—</span>{% else %}{{ balance.recovered|amount }}{% endif %}</td></tr>
+        <tr><th scope="row">+ Drenajes y retiro de lodos</th><td class="num">{% if balance.drained is None %}<span class="sin-datos">—</span>{% else %}{{ balance.drained|amount }}{% endif %}</td></tr>
+        <tr><th scope="row">+ Total entregado</th><td class="num">{% if balance.delivered is None %}<span class="sin-datos">—</span>{% else %}{{ balance.delivered|amount }}{% endif %}</td></tr>
+        <tr class="fila-total"><th scope="row">= Diferencia (debe ser 0)</th><td class="num">{% if balance.difference is None %}<span class="sin-datos">—</span>{% else %}{{ balance.difference|amount }}{% endif %}</td></tr>
+      </tbody>
+    </table>
+    {% if balance.closes is None %}
+      <p class="aviso aviso--pendiente panel__pie">Incompleto: falta algún dato del día o del inventario del día anterior.</p>
+    {% elif balance.closes %}
+      <p class="aviso panel__pie">Cuadra.</p>
+    {% else %}
+      <p class="aviso aviso--error panel__pie">No cuadra: la diferencia es de {{ balance.difference|amount }} bbl. Hay un error en los movimientos de ROMSS.</p>
+    {% endif %}
+    <p class="ayuda panel__pie">
+      {% if report.unbalanced_days %}En {{ day|date:"F" }}, {{ report.unbalanced_days }} día{{ report.unbalanced_days|pluralize }} no cuadra{{ report.unbalanced_days|pluralize:"n" }} (columna «Cuadre» del detalle).{% else %}En {{ day|date:"F" }}, todos los días con datos completos cuadran.{% endif %}
+    </p>
+  </section>
+
+  <section class="tarjeta panel" aria-labelledby="slop-origen">
+    <header class="panel__encabezado">
+      <h3 id="slop-origen">Recuperado del día por origen</h3>
+      <p class="ayuda">bbl · {{ day|date:"Y-m-d" }} · los colectores y lo recibido de las plantas</p>
+    </header>
+    {% include "dashboards/_bar_chart.html" with chart=report.charts.origins chart_id="grafica-slop-origen" title="lo recuperado por origen" image="slop_origen_"|add:report.day.isoformat|add:".png" image_title="Recuperado de SLOP por origen (bbl) · "|add:report.day.isoformat %}
+  </section>
+</div>
+
+<section class="tarjeta panel" aria-labelledby="slop-mes">
+  <header class="panel__encabezado">
+    <h3 id="slop-mes">Días de {{ day|date:"F" }}</h3>
+    <p class="ayuda">bbl · del {{ report.detail_days.0.0|date:"Y-m-d" }} al {{ day|date:"Y-m-d" }} · un día sin datos deja un hueco</p>
+  </header>
+  <div class="rejilla-paneles">
+    {% include "dashboards/_chart.html" with chart=report.charts.month_inventory chart_id="grafica-slop-mes-inventario" title="Inventario de SLOP" image="slop_inventario_dias_"|add:report.day.isoformat|add:".png" image_title="Inventario de SLOP (bbl) · días hasta el "|add:report.day.isoformat %}
+    {% include "dashboards/_chart.html" with chart=report.charts.month_flows chart_id="grafica-slop-mes-flujos" title="Producción neta y total entregado" image="slop_produccion_dias_"|add:report.day.isoformat|add:".png" image_title="Producción neta y total entregado de SLOP (bbl) · días hasta el "|add:report.day.isoformat %}
+  </div>
+</section>
+
+<section class="tarjeta panel" aria-labelledby="slop-ano">
+  <header class="panel__encabezado">
+    <h3 id="slop-ano">Meses de {{ day|date:"Y" }}</h3>
+    <p class="ayuda">bbl · el promedio diario de cada mes, hasta el {{ day|date:"Y-m-d" }}</p>
+  </header>
+  <div class="rejilla-paneles">
+    {% include "dashboards/_chart.html" with chart=report.charts.year_inventory chart_id="grafica-slop-ano-inventario" title="Inventario de SLOP" image="slop_inventario_meses_"|add:report.day.isoformat|add:".png" image_title="Inventario de SLOP (bbl), promedio de cada mes · hasta el "|add:report.day.isoformat %}
+    {% include "dashboards/_chart.html" with chart=report.charts.year_flows chart_id="grafica-slop-ano-flujos" title="Producción neta y total entregado" image="slop_produccion_meses_"|add:report.day.isoformat|add:".png" image_title="Producción neta y total entregado de SLOP (bbl), promedio de cada mes · hasta el "|add:report.day.isoformat %}
+  </div>
+</section>
+
+<section class="tarjeta panel" aria-labelledby="slop-detalle">
+  <header class="panel__encabezado">
+    <h3 id="slop-detalle">Detalle de {{ day|date:"F" }}</h3>
+    <p class="ayuda">bbl · un día por fila · «—»: falta algún dato del día</p>
+  </header>
+  <div class="tabla-desplazable">
+    <table class="tabla tabla--detalle">
+      <thead>
+        <tr>
+          <th scope="col" rowspan="2">Día</th>
+          {% for group, columns in report.detail_groups %}
+            {% if group %}
+              <th scope="colgroup" colspan="{{ columns|length }}" class="grupo">{{ group }}</th>
+            {% else %}
+              {% for column in columns %}<th scope="col" rowspan="2" class="num">{{ column.label }}</th>{% endfor %}
+            {% endif %}
+          {% endfor %}
+        </tr>
+        <tr>
+          {% for group, columns in report.detail_groups %}
+            {% if group %}{% for column in columns %}<th scope="col" class="num">{{ column.label }}</th>{% endfor %}{% endif %}
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row_day, values, unbalanced in report.detail_rows %}
+          <tr{% if row_day == day %} class="fila-elegida"{% endif %}>
+            <th scope="row"><a href="?dia={{ row_day|date:'Y-m-d' }}">{{ row_day|date:"D" }} {{ row_day|date:"j" }}</a></th>
+            {% for value in values %}
+              {% if value is None %}<td class="num sin-datos" title="Falta algún dato del día">—</td>
+              {% elif forloop.last and unbalanced %}<td class="num alerta" title="No cuadra">{{ value|amount }}</td>
+              {% else %}<td class="num">{{ value|amount }}</td>{% endif %}
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr class="fila-total">
+          <th scope="row">Total</th>
+          {% for column, summary in report.detail_totals %}
+            <td class="num">{% if column.summed and summary.total is not None %}{{ summary.total|amount }}{% endif %}</td>
+          {% endfor %}
+        </tr>
+        <tr class="fila-total">
+          <th scope="row">Promedio día</th>
+          {% for column, summary in report.detail_totals %}
+            <td class="num">{% if not forloop.last and summary.mean is not None %}{{ summary.mean|amount }}{% endif %}</td>
+          {% endfor %}
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</section>
+
+<p class="ayuda pie">
+  Fuente: ROMSS, por el formato de captura «SLOP». Los valores dudosos del histórico (movimientos negativos) no entran en los totales hasta que alguien los revise.
+  Cuadre = variación del inventario − (recuperado de plantas + recuperado en colectores − drenajes y lodos − total entregado).
+</p>
+{% endwith %}
+{% endblock %}

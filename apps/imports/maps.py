@@ -110,5 +110,12 @@ def read_table_map(path):
 
 
 def available_maps(directory=MAPS_DIR):
-    """{Excel table name: map file} for every map in the folder."""
+    """{map name: map file} for every map in the folder. The name is the Excel table's ("Tabla1"),
+    or the table's and its sheet's ("Tabla1@Entrada Datos") when two workbooks use the same
+    table name: the SLOP workbook's «Entrada Datos» and table 1's «Entrada de Datos» are both Tabla1."""
     return {path.stem: path for path in sorted(Path(directory).glob("*.csv"))}
+
+
+def map_for(maps, table):
+    """The map of an Excel table: the one of its table and sheet, else the one of its table name."""
+    return maps.get(f"{table.name}@{table.sheet}") or maps.get(table.name)

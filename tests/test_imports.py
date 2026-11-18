@@ -243,7 +243,7 @@ class TestMaps:
         from apps.imports.maps import available_maps
 
         maps = available_maps()
-        assert set(maps) == {"Tabla1", "Laboratorio", "FASE1", "FenolAASepSoda4", "FenolAASepSoda48", "BR_4081", "DIAPAC", "Ecodisel"}
+        assert set(maps) == {"Tabla1", "Tabla1@Entrada Datos", "Laboratorio", "FASE1", "FenolAASepSoda4", "FenolAASepSoda48", "BR_4081", "DIAPAC", "Ecodisel"}
         for path in maps.values():
             read_table_map(path)
 

@@ -21,6 +21,7 @@
   const DAY = 86400;
   const MANY = 3000; // past this, a series is drawn without markers
   const WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+  const PERIOD_NOTES = { day: "Promedios diarios", week: "Promedios semanales", month: "Promedios mensuales" };
   const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
     "septiembre", "octubre", "noviembre", "diciembre"];
 
@@ -145,7 +146,8 @@
       const units = unit ? ` ${escape(unit)}` : "";
       if (period) {
         const [t, mean, n, qualified] = row;
-        const detail = `${n} muestra${n === 1 ? "" : "s"}${qualified ? `, ${qualified} con «&lt;» o «&gt;»` : ""}`;
+        const [one, many] = this.data.countLabel || ["muestra", "muestras"]; // the SLOP counts days
+        const detail = `${n} ${n === 1 ? one : many}${qualified ? `, ${qualified} con «&lt;» o «&gt;»` : ""}`;
         return `${name}<br>${periodText(t, period)}: <b>${number(mean, decimals)}</b>${units}<br><span style="color:${INK.soft}">${detail}</span>`;
       }
       const [t, value, qualifier, precision] = row;
@@ -176,7 +178,7 @@
       }
       option.title = {
         text: title,
-        subtext: [...limits, this.data.period === "day" ? "Promedios diarios" : ""].filter(Boolean).join(" · "),
+        subtext: [...limits, PERIOD_NOTES[this.data.period] || ""].filter(Boolean).join(" · "),
         left: 16,
         top: 10,
         textStyle: { fontFamily: FONT, fontSize: 16, fontWeight: 600, color: INK.text },
@@ -286,8 +288,103 @@
     }
   }
 
+  /** Bars of one day (the SLOP recovered by origin, apps/dashboards/slop.py): a category each, its
+      value and its share of the total; a category without a value has no bar. */
+  class BarChart {
+    constructor(figure) {
+      this.data = JSON.parse(document.getElementById(figure.dataset.chart).textContent);
+      this.canvas = figure.querySelector("[data-canvas]");
+      this.chart = echarts.init(this.canvas, null, { locale: "ES", renderer: "canvas" });
+      new ResizeObserver(() => this.chart.resize()).observe(this.canvas);
+      figure.querySelectorAll("[data-image]").forEach((button) => {
+        button.addEventListener("click", () => this.download(button));
+      });
+      this.chart.setOption(this.option());
+    }
+
+    label(index) {
+      const { values, shares, decimals, unit } = this.data;
+      const value = values[index];
+      if (value === null) return "sin datos";
+      const share = shares[index] === null ? "" : ` (${number(shares[index], 0)} %)`;
+      return `${number(value, decimals)} ${unit}${share}`;
+    }
+
+    option() {
+      const { categories, values, color, unit } = this.data;
+      return {
+        animation: false,
+        textStyle: { fontFamily: FONT, color: INK.text },
+        grid: { left: 8, right: 16, top: 28, bottom: 8, containLabel: true },
+        tooltip: {
+          trigger: "item",
+          confine: true,
+          formatter: (params) => `${escape(categories[params.dataIndex])}: <b>${this.label(params.dataIndex)}</b>`,
+          backgroundColor: "#ffffff",
+          borderColor: INK.axis,
+          textStyle: { color: INK.text, fontFamily: FONT, fontSize: 13 },
+        },
+        xAxis: {
+          type: "category",
+          data: categories,
+          axisLine: { lineStyle: { color: INK.axis } },
+          axisTick: { show: false },
+          axisLabel: { color: INK.soft, interval: 0 }, // every category, also on a narrow screen
+        },
+        yAxis: {
+          type: "value",
+          name: unit,
+          nameTextStyle: { color: INK.soft, align: "left" },
+          axisLine: { show: false },
+          axisLabel: { color: INK.soft, formatter: axisNumber },
+          splitLine: { lineStyle: { color: INK.grid } },
+        },
+        series: [{
+          type: "bar",
+          data: values,
+          barMaxWidth: 56,
+          itemStyle: { color, borderRadius: [3, 3, 0, 0] },
+          // On the bar, only its value and share; the tooltip has the unit. A bar of 0 says just "0".
+          label: {
+            show: true, position: "top", color: INK.text,
+            formatter: (params) => {
+              const { values, shares, decimals } = this.data;
+              const value = values[params.dataIndex];
+              if (!value) return "0";
+              const share = shares[params.dataIndex];
+              return share === null ? number(value, decimals) : `${number(value, decimals)}\n${number(share, 0)} %`;
+            },
+          },
+        }],
+      };
+    }
+
+    download(button) {
+      const box = document.createElement("div");
+      box.style.cssText = "position: fixed; left: -10000px; top: 0; width: 1100px; height: 620px;";
+      document.body.appendChild(box);
+      const chart = echarts.init(box, null, { locale: "ES", renderer: "canvas" });
+      const option = this.option();
+      option.title = {
+        text: button.dataset.imageTitle, left: 16, top: 10,
+        textStyle: { fontFamily: FONT, fontSize: 16, fontWeight: 600, color: INK.text },
+      };
+      option.grid = { ...option.grid, left: 16, right: 24, top: 72, bottom: 24 };
+      chart.setOption(option);
+      const link = document.createElement("a");
+      link.href = chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: "#ffffff" });
+      link.download = button.dataset.image;
+      link.click();
+      chart.dispose();
+      box.remove();
+    }
+  }
+
   function start() {
-    document.querySelectorAll("figure[data-chart]").forEach((figure) => new Chart(figure));
+    document.querySelectorAll("figure[data-chart]").forEach((figure) => {
+      if ("bars" in figure.dataset) new BarChart(figure);
+      else new Chart(figure);
+    });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);

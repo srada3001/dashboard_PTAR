@@ -3,6 +3,8 @@ from django import template
 from apps.measurements.models import format_taken_at
 from apps.measurements.values import format_number
 
+from .. import slop
+
 register = template.Library()
 
 
@@ -12,6 +14,12 @@ def num(value, decimals=None):
     if value is None:
         return ""
     return format_number(value, decimals)
+
+
+@register.filter
+def amount(value, decimals=2):
+    """32315.6 → '32.315,60': barrels, with thousands; nothing for a missing value."""
+    return slop.amount(value, decimals)
 
 
 @register.filter

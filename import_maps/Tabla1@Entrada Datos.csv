@@ -1,0 +1,39 @@
+header,action,point,parameter,source,time,frequency,note
+DIA,date,,,,,,
+SLOP INVENTARIO ,import,Tanques de SLOP,Inventario SLOP,ROMSS,day,,
+ENTRE UOP I,import,U-2700,SLOP entregado,ROMSS,day,,
+ENTRE UOP II,import,U-4200,SLOP entregado,ROMSS,day,,
+ENTRE ORTHO,import,U-550,SLOP entregado,ROMSS,day,,
+ENTRE COMBUS,import,Combustóleo,SLOP entregado,ROMSS,day,,
+ENTRE GAO,import,Gasóleo,SLOP entregado,ROMSS,day,,
+RECI UOP I,import,U-2700,SLOP recibido,ROMSS,day,,
+RECI VISCO,import,U-2800,SLOP recibido,ROMSS,day,,
+RECI HDT,import,U-4700,SLOP recibido,ROMSS,day,,
+RECI UOP II,import,U-4200,SLOP recibido,ROMSS,day,,
+RECI ORTHO,import,U-550,SLOP recibido,ROMSS,day,,
+RECI TOPPING,import,Topping,SLOP recibido,ROMSS,day,,
+RECI AROMATICOS,import,D-3381,SLOP recibido,ROMSS,day,,
+RECU SEP SUR,import,Sep Sur,SLOP recuperado,ROMSS,day,,
+DRENA SEP SUR,import,Sep Sur,SLOP drenado,ROMSS,day,,
+LODO ENTRE SEP SUR,import,Sep Sur,Lodos entregados,ROMSS,day,,
+RECU SEP NORTE,import,SE-3050,SLOP recuperado,ROMSS,day,,
+DRE SEP NORTE,import,SE-3050,SLOP drenado,ROMSS,day,,
+LODO ENTRE SEP NORTE,import,SE-3050,Lodos entregados,ROMSS,day,,
+RECU SEP BALANCE,import,SE-3060,SLOP recuperado,ROMSS,day,,
+DRE SEP BALANCE,import,SE-3060,SLOP drenado,ROMSS,day,,
+LODO ENTRE SEP BALANCE,import,SE-3060,Lodos entregados,ROMSS,day,,
+LODO RECU TRATA,import,U-4000,SLOP recuperado,ROMSS,day,,
+LODO DRENA TRATA,import,U-4000,SLOP drenado,ROMSS,day,,
+Columna5,skip,,,,,,Columna vacía.
+Inventario día anterior,skip,,,,,,Fórmula: el inventario de la fila anterior.
+Columna1,skip,,,,,,Fórmula: el mes de la fecha.
+Columna2,skip,,,,,,Fórmula: el año de la fecha.
+Columna3,skip,,,,,,Fórmula: el primer día del mes.
+Inventario primer día del mes,skip,,,,,,Fórmula: el inventario del primer día del mes.
+Producción (Recuperado) Día,skip,,,,,,Fórmula: la producción neta; la calcula la app (REQUISITOS.md §7.4).
+Suma recu PLANTAS,skip,,,,,,Fórmula: lo recibido de plantas; la calcula la app.
+Suma recuperado colectores,skip,,,,,,Fórmula: lo recuperado en colectores; la calcula la app.
+Suma entregado plantas,skip,,,,,,Fórmula: lo entregado a plantas; la calcula la app.
+Suma drenajes,skip,,,,,,Fórmula: los drenajes y lodos; la calcula la app.
+Ventana Inventario,skip,,,,,,Constante de 25.000 bbl: es el límite de ventana operativa del inventario.
+Suma entregado plantas + combustoleo + gao,skip,,,,,,Fórmula: el total entregado; la calcula la app.

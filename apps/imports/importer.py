@@ -35,7 +35,17 @@ from apps.measurements.models import (
 from apps.measurements.values import InvalidValue, ParsedValue, format_number, outside_physical_range, parse_value
 
 from .catalog import IMPORT_NOTE, CatalogIndex, CatalogLoader
-from .maps import CATALOG_DIR, DEFAULT_FREQUENCY, FIXED_HOURS, MAPS_DIR, PERIODS, available_maps, escape_header, read_table_map
+from .maps import (
+    CATALOG_DIR,
+    DEFAULT_FREQUENCY,
+    FIXED_HOURS,
+    MAPS_DIR,
+    PERIODS,
+    available_maps,
+    escape_header,
+    map_for,
+    read_table_map,
+)
 from .models import ImportBatch
 from .timeline import daily_timeline, hourly_timeline
 from .workbook import find_tables, read_table, sha256
@@ -316,18 +326,22 @@ def import_workbook(path, user, *, dry_run=False, tables=None, now=None, maps_di
     path = Path(path)
     found = find_tables(path)
     maps = available_maps(maps_dir)
-    names = [name for name in maps if name in found and (not tables or name in tables)]
+    chosen = sorted(
+        (map_path.stem, table, map_path)
+        for table in found.values()
+        if (map_path := map_for(maps, table)) and (not tables or table.name in tables)
+    )
     if tables:
-        unknown = sorted(set(tables) - set(names))
+        unknown = sorted(set(tables) - {table.name for _, table, _ in chosen})
         if unknown:
             raise ImportFailed(f"El archivo no tiene estas tablas con mapeo: {', '.join(unknown)}.")
-    if not names:
+    if not chosen:
         raise ImportFailed(f"{path.name} no tiene ninguna tabla de Excel con mapeo en import_maps/.")
     digest = sha256(path)
     return [
-        import_table(path, digest, found[name], read_table_map(maps[name]), user,
+        import_table(path, digest, table, read_table_map(map_path), user,
                      dry_run=dry_run, now=now, catalog_dir=catalog_dir)
-        for name in names
+        for _, table, map_path in chosen
     ]
 
 

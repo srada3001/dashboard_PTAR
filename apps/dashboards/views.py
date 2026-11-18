@@ -14,7 +14,7 @@ from apps.accounts.permissions import reader_required
 from apps.exports.templatetags.exports import thousands
 from apps.measurements.models import Measurement
 
-from . import export, weekly
+from . import export, slop, weekly
 from .explorer import ExplorerForm, ParameterBlockForm, chosen_variables, explore
 from .models import MAX_POINTS
 from .panels import CHART_DAYS, DAILY_MEANS_FROM, DEFAULT_CHART_DAYS, build_cards
@@ -135,3 +135,35 @@ def weekly_charts_export(request):
     """The week's charts as an Excel workbook: one sheet per chart, the daily means."""
     monday = chosen_week(request)
     return FileResponse(weekly.workbook(weekly.build_panels(monday), monday), as_attachment=True, filename=weekly.filename(monday))
+
+
+def chosen_day(request):
+    """The day asked (`dia`), never after today; by default yesterday, the last day ROMSS has closed."""
+    today = timezone.localdate()
+    try:
+        day = datetime.date.fromisoformat(request.GET.get("dia", ""))
+    except ValueError:
+        return today - slop.DAY
+    return min(day, today)
+
+
+@reader_required
+def slop_report(request):
+    """The daily SLOP report of the shift chief, from ROMSS's movements (docs/REQUISITOS.md §7.4)."""
+    day = chosen_day(request)
+    today = timezone.localdate()
+    following = day + slop.DAY
+    return render(request, "dashboards/slop.html", {
+        "report": slop.build_report(day),
+        "previous_day": day - slop.DAY,
+        "next_day": following if following <= today else None,
+        "yesterday": today - slop.DAY,
+        "today": today,
+    })
+
+
+@reader_required
+def slop_export(request):
+    """The day's SLOP report and the month's detail, as an Excel workbook."""
+    day = chosen_day(request)
+    return FileResponse(slop.workbook(slop.build_report(day)), as_attachment=True, filename=slop.filename(day))
