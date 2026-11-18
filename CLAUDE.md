@@ -12,6 +12,7 @@
 - Fase 3 (captura, historial y exportaciones) implementada; las decisiones del 2026-10-20 están en §15. Los formatos iniciales los crea la migración `catalog/0004` desde `import_maps/` (solo variables con datos desde octubre de 2025).
 - **Pendiente al entrar en uso:** quitar la importación desde Excel (`apps/imports`, `import_maps/`, `import_history`); con ella desaparece el nombre «Nalco», que hoy solo queda para leer el Excel histórico (la fuente se llama Ecolab).
 - Fase 4 (gráficas del ICAV, §7.3) implementada: las 8 gráficas semanales de «Graficas» de la tabla 2, de lunes a domingo; la migración `dashboards/0004` crea la configuración inicial. La calificación del ICAV sigue pendiente (§15, pendiente 11).
+- Fase 5 (informe diario de SLOP, §7.4) definida el 2026-11-18, sin implementar. Reemplaza la hoja «Jefatura Turno» de la tabla SLOP; fuente ROMSS; en el SLOP, 0 es un valor. «Sep Sur (SE-3010/20/30)» y «Topping (U-150/200/250/2000/2100)» son un punto cada uno, porque ROMSS da un solo valor por grupo.
 
 ## Stack
 - Igual que Avante (`../avante`), que es la referencia de cómo se hace todo:
@@ -65,7 +66,8 @@
 ## Datos de referencia
 - Los Excel con datos reales están **fuera del repositorio**, en `C:\Users\srada\Desktop\referencia_ptar\`:
   - `tabla_referencia_1.xlsx`: aliado químico (Ecolab, antes Nalco), hoja «Entrada de Datos»;
-  - `tabla_referencia_2.xlsx`: "SEGUIMIENTO UT DESCONTAMINACIÓN NUEVO", hojas «Datos LABORATORIO» a «ECODIESEL».
+  - `tabla_referencia_2.xlsx`: "SEGUIMIENTO UT DESCONTAMINACIÓN NUEVO", hojas «Datos LABORATORIO» a «ECODIESEL»;
+  - `tabla_slop.xlsx`: "Tabla SLOP 2025", hojas «Entrada Datos» (pegada desde ROMSS) y «Jefatura Turno».
 - **No van al repositorio**; `.gitignore` los excluye por si alguien los copia.
 - Para leerlos con Python, abrirlos con `openpyxl` en `read_only=True`: el modo normal falla por las cachés de tablas dinámicas.
 - «Hoja4» y «Rangos ICAV» de la tabla 2 son un ejemplo antiguo que ya no funciona: sus reglas y valores no se toman como referencia.

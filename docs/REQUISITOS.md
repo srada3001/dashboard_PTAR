@@ -1,7 +1,7 @@
 # Dashboard PTAR — Requisitos y lineamientos
 
 > Documento vivo. Cuando una decisión cambie, se actualiza aquí primero.
-> Última actualización: 2026-10-26. Hay decisiones abiertas (§15); lo que dependa de ellas está marcado como **pendiente**.
+> Última actualización: 2026-11-18. Hay decisiones abiertas (§15); lo que dependa de ellas está marcado como **pendiente**.
 
 ## 1. Contexto y objetivo
 
@@ -9,6 +9,7 @@ La PTAR de la Refinería de Barrancabermeja (Ecopetrol) trata las aguas aceitosa
 
 - **Tabla de referencia 1** ("Tabla aliado química con Gráficas"): hoja «Entrada de Datos», una fila por hora desde junio de 2022. La llena el tablerista con lo que reporta Ecolab (antes Nalco).
 - **Tabla de referencia 2** ("SEGUIMIENTO UT DESCONTAMINACIÓN NUEVO.xlsx"): datos diarios del laboratorio central (Labviewer), análisis de BIOTA (Fase I, BR-4081), separadores y agua agria, sodas gastadas, DIAPAC y Ecodiesel, más tablas dinámicas y gráficas.
+- **Tabla SLOP** ("Tabla SLOP 2025.xlsx", desde el 2026-11-18): los movimientos diarios de SLOP en barriles (inventario, recibo de plantas, recuperado en los colectores, drenajes y entregas), que se pegan desde ROMSS en «Entrada Datos», y el informe diario de la hoja «Jefatura Turno» (§7.4).
 
 Problemas de hoy (ver los números en §16):
 - Es fácil escribir mal un dato y nada lo impide: pH de 73, temperaturas de 4900 °C, "7,,4", "asdfdf".
@@ -38,6 +39,7 @@ Problemas de hoy (ver los números en §16):
 | **Ecolab** (aliado químico; antes Nalco) | BA-4001, BA-4005C/D, DNF, BA-4030A–D, CL-4080 | Registra en su propio sistema y le reporta al tablerista, que llena «Entrada de Datos» | Cada pocas horas |
 | **PI** (DCS Siemens y Foxboro) | Variables de proceso, entre ellas los flujos de BA4005C/D (confirmado) | Hoy se transcriben a mano en «Entrada de Datos». La lectura automática desde PI es de una fase posterior | Cada hora en el Excel |
 | Por confirmar | Los flujos y niveles del histórico de «Datos LABORATORIO» (recirculación, T-2590, T-4841, piscina pulmón y los clarificadores A y B) | «Datos LABORATORIO» | Diaria |
+| **ROMSS** (movimientos de la refinería) | Los movimientos de SLOP en barriles: inventario, recibo de plantas, recuperado, drenado y lodos de los colectores, y entregas a plantas, combustóleo y gasóleo (§7.4) | Se pegan desde ROMSS en «Entrada Datos» de la tabla SLOP | Diaria, sin hora |
 
 **Puntos de muestreo** (catálogo inicial; la agrupación es una propuesta que el administrador ajusta):
 
@@ -49,8 +51,9 @@ Problemas de hoy (ver los números en §16):
 | Fase I (biológico) | BA-4055 (carga de Fase I), entrada a BA-4009A, BA-4008 ("08", biorreactor), BA-4009A, BA-4080 (salida, con datos hasta junio de 2025), BR-4081, bombas RAS MP-4051A/B/C y WAS MP-4042A/B/C |
 | Vertimiento | BA-4010 ("10", vertedero, salida al río) y «BA-4010 vertimiento» (el bloque «BA-4010 CLARIFICADA» de Labviewer; pendiente: ¿son dos puntos? §15) |
 | Corrientes de llegada | Separadores SE-3010, SE-3020, SE-3030, SE-3050, SE-3060; agua agria; sodas K-4090, K-4091, K-4092, K-4094, D-4006; DIAPAC (afluente, cámaras A y B); Ecodiesel; aguas agrias T-2590, T-4841, D-1170, D-305, D-307, T-308, D-503, D-554, D-4206 |
+| SLOP (§7.4) | Inventario de SLOP; plantas que entregan o reciben SLOP: U-2700 (UOP I), U-4200 (UOP II), U-550 (Orthoflow), U-4700 (HDT), U-2800 (Viscorreductora), «Topping (U-150/200/250/2000/2100)», D-3381 (Parafinas/Aromáticos); colectores: «Sep Sur (SE-3010/20/30)», SE-3050 (Sep Norte), SE-3060 (Sep Balance) y U-4000 (tratamiento de lodos, Tricanter); destinos combustóleo y gasóleo. «Sep Sur» y «Topping» son un punto cada uno porque ROMSS da un solo valor para el grupo (decidido el 2026-11-18) |
 
-**Parámetros** (catálogo inicial): temperatura, pH, fenoles, SST, sólidos sedimentables (SSED), grasas y aceites (G&A), sólidos totales, DQO, DQO soluble, DBO5, nitrógeno total, N-NH3, fósforo total, sulfuros, H2S, RSH (mercaptanos), sulfatos, cloruros, conductividad, turbidez, hierro y otros metales (Cd, Cu, Cr, Ni, Pb, Se, V, Zn), oxígeno disuelto, recuento microbiológico (ufc/mL), índice volumétrico de lodos (IVL), relación alimento/microorganismos (F/M), flujo, nivel y tiempo de retención.
+**Parámetros** (catálogo inicial): temperatura, pH, fenoles, SST, sólidos sedimentables (SSED), grasas y aceites (G&A), sólidos totales, DQO, DQO soluble, DBO5, nitrógeno total, N-NH3, fósforo total, sulfuros, H2S, RSH (mercaptanos), sulfatos, cloruros, conductividad, turbidez, hierro y otros metales (Cd, Cu, Cr, Ni, Pb, Se, V, Zn), oxígeno disuelto, recuento microbiológico (ufc/mL), índice volumétrico de lodos (IVL), relación alimento/microorganismos (F/M), flujo, nivel y tiempo de retención. Para el SLOP (§7.4), en barriles y con rango físico desde 0: inventario de SLOP, SLOP recibido, SLOP recuperado, SLOP drenado, lodos entregados y SLOP entregado.
 
 Las equivalencias entre nombres de fuentes distintas están pendientes (§15). Por ejemplo, "SS" de Labviewer y "SST" de BIOTA.
 
@@ -61,10 +64,12 @@ Las equivalencias entre nombres de fuentes distintas están pendientes (§15). P
 - Usuarios con roles y ámbitos de captura.
 - Importación del histórico, una sola vez:
   - de la tabla 1, «Entrada de Datos»;
-  - de la tabla 2, las hojas «Datos LABORATORIO», «FASE I», «A.AGRIAS SEP.», «K-SODAS», «BR 4081», «DIAPAC» y «ECODIESEL».
+  - de la tabla 2, las hojas «Datos LABORATORIO», «FASE I», «A.AGRIAS SEP.», «K-SODAS», «BR 4081», «DIAPAC» y «ECODIESEL»;
+  - de la tabla SLOP, «Entrada Datos» (§9).
 - Vista de **variables importantes** (§7.1).
 - **Explorador de series** con estadística descriptiva (§7.2).
 - **Gráficas del ICAV:** las gráficas semanales del informe, de lunes a domingo (§7.3).
+- **Informe diario de SLOP** (la hoja «Jefatura Turno» de la tabla SLOP), con su captura y la importación de su histórico (§7.4; decidido el 2026-11-18).
 - **Captura manual** validada, por formatos (§6). Al inicio todas las entradas son manuales.
 - Historial de cambios de cada medición.
 - Respaldo continuo y exportación a Excel (§10).
@@ -164,8 +169,10 @@ Nombres de ejemplo en inglés para el código; la interfaz va en español.
 | Flujos de carga | PI | Igual que Ecolab, cada hora: los flujos de los clarificadores BA-4005A a BA-4005D y de la recirculación | «Entrada de Datos» y «Datos LABORATORIO» |
 | BIOTA | BIOTA | Cinco secciones, una debajo de otra. **Fase I:** por punto, muestras de 7 a. m. y 4 p. m., y las diarias. **DIAPAC:** afluente, cámara A y cámara B, una celda por día (domingo: afluente y cámaras; martes: cámaras). **Ecodiesel:** eventual, una celda por día. **Aguas agrias a los separadores:** agua agria y SE-3050, diarias; SE-3010, SE-3020, SE-3030 y SE-3060, a. m. y p. m. **Sodas gastadas:** K-4090 a K-4094 y D-4006, eventual | «FASE I», «BR 4081», «DIAPAC», «ECODIESEL», «A.AGRIAS SEP.» y «K-SODAS» |
 | Laboratorio central | Labviewer | Diario, por punto | «Datos LABORATORIO» |
+| SLOP | ROMSS | Diario, una celda por variable y por día, en cuatro secciones: «Inventario», «Entregas» (UOP I, UOP II, Orthoflow, combustóleo y gasóleo), «Recibo de plantas» (las siete plantas) y «Colectores» (recuperado, drenado y lodos entregados de Sep Sur, Sep Norte y Sep Balance; recuperado y drenado del tratamiento de lodos) | «Entrada Datos» de la tabla SLOP |
 
 - Los flujos de carga se capturan a mano, cada hora, en el formato «Flujos de carga» hasta que se lean desde PI. Es un formato aparte porque un formato reúne variables de una sola fuente, y la de los flujos es PI.
+- El formato «SLOP» lo llenan los tableristas que lo tengan asignado (decidido el 2026-11-18), copiando los movimientos del día de ROMSS. La fuente es ROMSS aunque lo digite el tablerista. **En el SLOP, 0 es un valor:** quiere decir que ese día no hubo movimiento, y se guarda como cualquier número. La celda vacía sigue siendo un dato que no hay.
 - Los formatos iniciales los crea la app con las variables de cada hoja **que tienen datos desde octubre de 2025** (decidido el 2026-10-20). Las demás siguen en la base y en las vistas; el administrador las agrega a un formato si vuelven a medirse.
 - Las celdas de cada variable salen de su frecuencia: cada hora (24 celdas), 7 a. m. y 4 p. m., solo 7 a. m., a. m. y p. m., o una por día (diaria y eventual). En «BIOTA» todo se captura a las 7 a. m.; la columna de 4 p. m. solo aparece para lo que todavía se mide en la tarde (hoy, BR-4081: pH, fenoles y SST). Un formato con variables por hora se muestra con las horas en filas; los demás, con las variables en filas y hasta cinco columnas de tiempo.
 
@@ -276,6 +283,40 @@ Las gráficas semanales que hoy se arman con las tablas dinámicas de la hoja «
   - "SS" de Labviewer y SST de BIOTA van en la misma gráfica como dos parámetros, sin darlos por equivalentes (pendiente 4).
 - La calificación de la semana (el índice de «Hoja4» y su radar) no está aquí: sus reglas siguen pendientes (§8, pendiente 11).
 
+### 7.4 Informe diario de SLOP (jefatura de turno)
+Reemplaza la hoja «Jefatura Turno» de la tabla SLOP: el informe diario de generación de SLOP, en barriles (decidido el 2026-11-18). La ven los usuarios con lectura.
+
+**Variables** (punto + parámetro, fuente ROMSS, diarias, solo el día), una por columna de datos de «Entrada Datos»:
+
+| Grupo | Variables |
+|---|---|
+| Inventario | Inventario de SLOP |
+| Entregas | SLOP entregado a U-2700 (UOP I), U-4200 (UOP II), U-550 (Orthoflow), combustóleo y gasóleo |
+| Recibo de plantas | SLOP recibido de U-2700 (UOP I), U-2800 (Viscorreductora), U-4700 (HDT), U-4200 (UOP II), U-550 (Orthoflow), Topping (U-150/200/250/2000/2100) y D-3381 (Parafinas/Aromáticos) |
+| Colectores | SLOP recuperado, SLOP drenado y lodos entregados de Sep Sur (SE-3010/20/30), Sep Norte (SE-3050) y Sep Balance (SE-3060); SLOP recuperado y SLOP drenado del tratamiento de lodos (U-4000) |
+
+Son 24. Los totales y el cuadre no se guardan: los calcula la app. «Sep Sur» y «Topping» son puntos propios, uno por grupo, porque ROMSS da un solo valor para todos sus equipos (§15, decidido el 2026-11-18).
+
+**Cálculos de cada día:**
+- **Recuperado de plantas (bruto):** la suma de lo recibido de las siete plantas.
+- **Recuperado en colectores (bruto):** Sep Sur + Sep Norte + Sep Balance + tratamiento de lodos.
+- **Entregado a plantas:** UOP I + UOP II + Orthoflow. **Total entregado:** entregado a plantas + combustóleo + gasóleo.
+- **Drenajes y retiro de lodos:** todo lo drenado más los lodos entregados.
+- **Producción de SLOP (neta):** inventario del día − inventario del día anterior + total entregado. Puede ser negativa.
+- **Cuadre:** (inventario del día − inventario del día anterior) − (recuperado de plantas + recuperado en colectores − drenajes y lodos − total entregado). Debe dar 0; si no, hay un error en los movimientos de ROMSS. La app muestra la diferencia en barriles y la marca cuando, redondeada a 2 decimales como ROMSS, no es 0.
+- **«Sin datos» no es 0:** si falta alguna variable del día (una celda vacía, no un 0), los totales que la usan, la producción y el cuadre de ese día salen «incompleto», no se calculan con 0. La producción y el cuadre también necesitan el inventario del día anterior.
+
+**Vista:**
+- Se elige un día; por defecto, ayer (el último día que ROMSS ya cerró). Hay enlaces al día anterior y al siguiente.
+- **Cuadro principal**, como en la hoja: para cada fila (inventario, producción neta, cada entrega y su total, lo recibido de cada planta y su total, cada colector y su total, y drenajes y lodos), el día elegido, el día anterior, el promedio diario y el total del mes, y el promedio diario y el total del año, hasta el día elegido. Del inventario solo hay promedios, no totales. Los promedios y los totales solo usan los días completos y dicen cuántos días faltan.
+- **Cuadre del día** con su diferencia y una alerta si no da.
+- **Recuperado del día por origen:** Sep Sur, Sep Norte, Sep Balance, PTAR (tratamiento de lodos) y plantas, en barras (la hoja usa una torta).
+- **Días del mes:** inventario, producción neta y total entregado de cada día del mes hasta el día elegido, con la ventana del inventario.
+- **Meses del año:** los promedios diarios de cada mes (inventario, producción neta y total entregado), con la ventana.
+- **Detalle del mes:** una fila por día y una columna por planta y por colector (entregado a UOP I, recibido de cada planta y recuperado en cada colector), con su total.
+- **Ventana del inventario:** 25.000 bbl. Es un límite de tipo ventana operativa sobre el inventario de SLOP, con vigencia (§5), en el admin, no un número en el código.
+- **Descargas:** cada gráfica como imagen (PNG), como todas las del dashboard (§7.1), y el día en Excel: el cuadro principal y el detalle del mes.
+
 ## 8. Límites y cumplimiento
 
 - **Fuentes de los límites:** la hoja de límites de la tabla 1 (límites de vertimiento de BA-4010 y máximos de diseño de BA-4001) y las ventanas operativas de «Datos Calidad Fase 1». Son datos con vigencia (§5), no números en el código.
@@ -299,6 +340,7 @@ Las gráficas semanales que hoy se arman con las tablas dinámicas de la hoja «
 **Origen:**
 - Tabla 1: tabla de Excel `Tabla1` de «Entrada de Datos» (junio de 2022 a octubre de 2026; unos 438.000 valores).
 - Tabla 2: tablas de Excel `Laboratorio`, `FASE1`, `FenolAASepSoda4`, `FenolAASepSoda48`, `BR_4081`, `DIAPAC` y `Ecodisel` (unos 197.000 valores).
+- Tabla SLOP: tabla de Excel `Tabla1` de «Entrada Datos», desde el 1 de enero de 2024; las 24 columnas de datos (de «SLOP INVENTARIO» a «DRENADO TRATAMIENTO LODOS»), unos 25.000 valores. Sus columnas de fórmulas («Inventario día anterior», «Producción (Recuperado) Día», las sumas y la ventana) no se importan. Los 0 se importan como valores (§6). Va con la fuente ROMSS y solo el día.
 
 **Mapeo:**
 - Un archivo por hoja, versionado en el repositorio, con una fila por columna de Excel: punto, parámetro, fuente y hora.
@@ -381,7 +423,7 @@ El mismo de Avante, para mantener una sola forma de trabajar:
 
 - **Capturar debe ser más rápido que en Excel:** teclado (Tab y Enter), encabezados fijos y celdas que muestran al momento si quedaron guardadas o por qué no.
 - Interfaz en español. Los números se muestran con coma decimal; al capturar se acepta coma o punto.
-- Menú: **Variables importantes**, **Explorador**, **ICAV**, **Exportaciones** (administrador e ingenieros), **Captura** (solo para quien tenga ámbitos) y **Administración** (solo para el administrador). El capturista solo ve **Captura**.
+- Menú: **Variables importantes**, **Explorador**, **ICAV**, **SLOP**, **Exportaciones** (administrador e ingenieros), **Captura** (solo para quien tenga ámbitos) y **Administración** (solo para el administrador). El capturista solo ve **Captura**.
 - Las vistas de lectura deben poder usarse desde el celular.
 
 ## 14. Fases de desarrollo
@@ -393,6 +435,7 @@ El mismo de Avante, para mantener una sola forma de trabajar:
 | 2 | Variables importantes y explorador de series con estadística | El fenol en 01, 08 y 10 y las otras cuatro variables se consultan sin Excel |
 | 3 | Captura manual validada por formatos, historial de cambios y exportación a Excel (a demanda y periódica) | Los tableristas dejan de llenar el Excel |
 | 4 | Gráficas semanales del ICAV, de lunes a domingo | Las gráficas del informe ICAV se sacan de la app, sin tablas dinámicas |
+| 5 | SLOP (§7.4): catálogo de ROMSS, formato de captura «SLOP», importación del histórico de «Entrada Datos», ventana del inventario y el informe diario | La jefatura de turno saca el informe diario de SLOP de la app, sin la tabla SLOP |
 | Al entrar en uso | **Quitar la importación desde Excel** (`apps/imports`, `import_maps/` y el comando `import_history`): desde ese momento los datos solo entran por la captura. Con ella desaparece el nombre «Nalco», que solo queda en los mapeos para leer el Excel histórico (decidido el 2026-11-09) | La app no tiene importación desde Excel ni ninguna mención a Nalco |
 | Luego | Análisis semanal automático (calificación del ICAV), consulta de Labviewer, lectura de PI, carga desde archivos, reporte diario de Fase I, alertas, indicadores calculados | — |
 
@@ -402,6 +445,7 @@ Cada fase se entrega funcionando y con pruebas. Prioridad de las pruebas:
 - **Validación:** números con coma o punto, calificadores, rangos definidos y rangos ausentes.
 - **Permisos:** capturista sin lectura y ámbitos de captura.
 - **Estadística:** ventanas de 7 y 30 días, calificadores, huecos y dudosos.
+- **SLOP:** producción neta, cuadre, días incompletos (vacío no es 0), promedios y totales del mes y del año.
 - **Importación:** mapeo, NaN, calificadores, dudosos e idempotencia.
 
 ## 15. Decisiones
@@ -476,6 +520,13 @@ Cada fase se entrega funcionando y con pruebas. Prioridad de las pruebas:
 - **Archivo semanal:** la página muestra solo el del domingo anterior, no la lista de semanas (§10).
 - **Rejilla por hora:** tono alterno por punto, cruz de foco, línea cada 6 horas, la hora actual marcada y los botones «Ir a» (§6).
 
+### Decidido el 2026-11-18 (SLOP, §3, §6, §7.4 y §14)
+- **El SLOP entra en el alcance:** la hoja «Jefatura Turno» de la tabla SLOP pasa a la app como el informe diario de SLOP (§7.4), con su captura y su histórico, en la fase 5.
+- **En el SLOP, 0 es un valor:** quiere decir «sin movimiento ese día» y se guarda; la celda vacía es un dato que no hay. Un día con una celda vacía sale «incompleto».
+- **Quién lo llena:** los tableristas que tengan asignado el formato «SLOP», como los demás formatos. La fuente es ROMSS.
+- **Grupos de equipos:** ROMSS da un solo valor para «Sep Sur» (SE-3010, SE-3020 y SE-3030 sumados) y para «Topping» (U-150, U-200, U-250, U-2000 y U-2100). Cada grupo es **un punto propio**, «Sep Sur (SE-3010/20/30)» y «Topping (U-150/200/250/2000/2100)»: el valor se guarda tal como lo da ROMSS, sin asociarlo a uno de los equipos ni repartirlo entre ellos, porque ROMSS no dice cuánto es de cada uno. Los puntos SE-3010, SE-3020 y SE-3030 siguen siendo los de los análisis de BIOTA. Sep Norte y Sep Balance son un solo separador cada uno y usan los puntos SE-3050 y SE-3060 que ya existen.
+
+1. ~~**Tableristas**~~: decidido el 2026-10-20.
 1. ~~**Tableristas**~~: decidido el 2026-10-20.
 2. ~~**Capturista**~~: decidido el 2026-10-20.
 3. **BIOTA:** ¿en qué formato envía sus análisis?
@@ -492,6 +543,7 @@ Cada fase se entrega funcionando y con pruebas. Prioridad de las pruebas:
 9. **Respaldo:** la exportación semanal y la entrega a SharePoint se decidieron el 2026-10-20; falta la retención de Litestream (hoy 3 días, como Avante).
 10. **Nombre** de la app.
 11. **Reglas del análisis semanal (ICAV):** se definen al llegar a esa fase. Las gráficas ya están (§7.3); falta cómo se califica la semana.
+12. ~~**Grupos de equipos en el SLOP**~~: decidido el 2026-11-18 (un punto propio para cada grupo, §7.4).
 
 ## 16. Archivos de referencia
 
@@ -501,6 +553,7 @@ Están fuera del repositorio, en `C:\Users\srada\Desktop\referencia_ptar\`.
 |---|---|
 | `tabla_referencia_1.xlsx` | "Tabla aliado química con Gráficas". «Entrada de Datos» (tabla `Tabla1`, A7:AW38434), «Resolución 0631», «Programa Muestras», «Datos Calidad Fase 1», «Radios» y tablas dinámicas ocultas |
 | `tabla_referencia_2.xlsx` | "mine"; en realidad "SEGUIMIENTO UT DESCONTAMINACIÓN NUEVO.xlsx" (así lo nombran sus conexiones de Power Pivot). Hojas «Datos LABORATORIO» a «ECODIESEL» (§9), hojas de resumen, y «Hoja4» y «Rangos ICAV» (ejemplo antiguo, no es referencia) |
+| `tabla_slop.xlsx` | "Tabla SLOP 2025.xlsx". «Entrada Datos» (tabla `Tabla1`, desde el 1 de enero de 2024, pegada desde ROMSS), «Jefatura Turno» (el informe diario, §7.4), y «InvAreaPTAR», «Suma Año», «Promedio Mes», «Inventario Disponible», «Inventario Lodos» y «Hoja1», que son tablas dinámicas y consultas de apoyo |
 
 ### Hallazgos de calidad de los datos (2026-10-08)
 
@@ -520,3 +573,9 @@ Justifican las validaciones de §6 y sirven de casos de prueba para la importaci
   - DQO de SE-3010 (a. m.): un solo día, el 13 de diciembre de 2022.
 - **«DIAPAC»:** columnas repetidas con sufijos ("SOL SED2", "SST 3", "DQO5", "GYA9") porque hay dos cámaras y dos días de muestreo.
 - **Columnas casi vacías:** BA4002 (un solo valor), teas y ácido (4 valores en enero de 2023).
+
+### Hallazgos de la hoja «Jefatura Turno» (2026-11-18)
+
+Sus cifras salen de `BUSCARV` por número de columna sobre las tablas dinámicas, y algunas leen la columna equivocada. La app calcula cada cifra desde las mediciones (§7.4), así que no los hereda:
+- El promedio diario del mes de lo entregado a combustóleo (G13) lee la columna de «recuperado colectores» de «Promedio Mes»: muestra el mismo valor que G26 (411,45 en noviembre de 2026). El del año (I13) sí lee la columna correcta.
+- La diferencia anual entre recuperados y producción (AC13) suma lo entregado a Orthoflow (J17) y lo recibido de Viscorreductora (J25) en lugar de los totales recuperados (J18 y J26). El % de error anual (AC14) da `#DIV/0!`.
