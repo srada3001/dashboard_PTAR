@@ -104,37 +104,40 @@ def explorer_export(request):
 
 
 def chosen_week(request):
-    """The Monday of the week asked (any of its days, `semana`), else of the last week that is over."""
+    """The first day (a Wednesday) of the week asked (any of its days, `semana`), else of the last
+    week that is over."""
     today = timezone.localdate()
     try:
         day = datetime.date.fromisoformat(request.GET.get("semana", ""))
     except ValueError:
         return weekly.last_full_week(today)
-    return weekly.monday_of(min(day, today))
+    return weekly.week_start(min(day, today))
 
 
 @reader_required
 def weekly_charts(request):
-    """The weekly charts of the ICAV report, from Monday to Sunday (docs/REQUISITOS.md §7.3)."""
-    monday = chosen_week(request)
+    """The weekly charts of the ICAV report, from Wednesday to Tuesday (docs/REQUISITOS.md §7.3)."""
+    first_day = chosen_week(request)
     today = timezone.localdate()
-    next_monday = monday + weekly.WEEK
+    next_week = first_day + weekly.WEEK
     return render(request, "dashboards/weekly.html", {
-        "monday": monday,
-        "sunday": monday + datetime.timedelta(days=6),
-        "previous_monday": monday - weekly.WEEK,
-        "next_monday": next_monday if next_monday <= today else None,
+        "first_day": first_day,
+        "last_day": first_day + datetime.timedelta(days=6),
+        "previous_week": first_day - weekly.WEEK,
+        "next_week": next_week if next_week <= today else None,
         "last_full": weekly.last_full_week(today),
         "today": today,
-        "panels": weekly.build_panels(monday),
+        "panels": weekly.build_panels(first_day),
     })
 
 
 @reader_required
 def weekly_charts_export(request):
     """The week's charts as an Excel workbook: one sheet per chart, the daily means."""
-    monday = chosen_week(request)
-    return FileResponse(weekly.workbook(weekly.build_panels(monday), monday), as_attachment=True, filename=weekly.filename(monday))
+    first_day = chosen_week(request)
+    return FileResponse(
+        weekly.workbook(weekly.build_panels(first_day), first_day), as_attachment=True, filename=weekly.filename(first_day)
+    )
 
 
 def chosen_day(request):

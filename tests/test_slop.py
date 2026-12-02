@@ -243,6 +243,12 @@ class TestPage:
         assert "No cuadra" in page and "-1,80" in page
         assert "fuera de la ventana" in page
 
+    def test_every_chart_is_downloaded_or_copied_as_an_image(self, engineer_client, november_16):
+        page = engineer_client.get(reverse("slop_report"), {"dia": DAY.isoformat()}).content.decode()
+        assert page.count('<figure class="grafica"') == 5  # the bars of the day and four lines
+        assert page.count("data-download>Descargar imagen</button>") == 5
+        assert page.count("data-copy hidden>Copiar imagen</button>") == 5
+
     def test_missing_variables_are_announced(self, engineer_client, november_16):
         variable = Variable.objects.get(parameter__code="Lodos entregados", point__code="SE-3060")
         Measurement.objects.filter(variable=variable).delete()

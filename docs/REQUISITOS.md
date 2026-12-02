@@ -68,7 +68,7 @@ Las equivalencias entre nombres de fuentes distintas están pendientes (§15). P
   - de la tabla SLOP, «Entrada Datos» (§9).
 - Vista de **variables importantes** (§7.1).
 - **Explorador de series** con estadística descriptiva (§7.2).
-- **Gráficas del ICAV:** las gráficas semanales del informe, de lunes a domingo (§7.3).
+- **Gráficas del ICAV:** las gráficas semanales del informe, de miércoles a martes (§7.3).
 - **Informe diario de SLOP** (la hoja «Jefatura Turno» de la tabla SLOP), con su captura y la importación de su histórico (§7.4; decidido el 2026-11-18).
 - **Captura manual** validada, por formatos (§6). Al inicio todas las entradas son manuales.
 - Historial de cambios de cada medición.
@@ -227,6 +227,7 @@ Gráficas con ECharts, como el dashboard U044.
 - **Huecos:** la línea se corta cuando una serie pasa más de tres veces su intervalo habitual sin datos (y al menos un día), o cuando falta un día, una semana o un mes de promedios.
 - En todas las gráficas se pueden ocultar puntos y fuentes. El eje es siempre lineal: no hay escala logarítmica (decidido el 2026-10-21).
 - **Todas las gráficas se descargan como imagen** (PNG), para pegarlas en un informe (decidido el 2026-10-26): con título, unidad, fechas y leyenda, y solo lo que se está viendo (sin los puntos, fuentes o parámetros ocultos; en el explorador, con el acercamiento).
+- **Todas las gráficas se copian como imagen** (decidido el 2026-12-02): «Copiar imagen», al lado de «Descargar imagen», pone en el portapapeles la misma imagen que se descarga, para pegarla directamente en el informe. El botón solo aparece si el navegador permite copiar imágenes.
 
 **Dónde se mide hoy cada una:**
 
@@ -256,7 +257,7 @@ Gráficas con ECharts, como el dashboard U044.
 
 ### 7.3 Gráficas del ICAV
 Las gráficas semanales que hoy se arman con las tablas dinámicas de la hoja «Graficas» de la tabla 2 («GyA», «Fenol», «Solidos»…) y se usan en el informe ICAV (decidido el 2026-10-26).
-- **Semana de lunes a domingo** (decidido el 2026-10-26). Se elige con cualquier día de la semana; por defecto, la última semana completa (la que terminó el domingo). La semana en curso se puede ver: llega hasta hoy. Hay enlaces a la semana anterior y a la siguiente.
+- **Semana de miércoles a martes:** desde el inicio del miércoles (00:00) hasta el final del martes (decidido el 2026-12-02; del 2026-10-26 a esa fecha fue de lunes a domingo). Se elige con cualquier día de la semana; por defecto, la última semana completa (la que terminó el martes). La semana en curso se puede ver: llega hasta hoy. Hay enlaces a la semana anterior y a la siguiente.
 - **Un valor por día y por serie (punto + fuente):** el promedio de las mediciones de ese día, por ejemplo las de 7 a. m. y 4 p. m. de BIOTA. Una muestra con solo el día cuenta en su día.
   - Los valores con calificador cuentan como el peor caso y el promedio que los incluye lleva el marcador vacío.
   - Los dudosos no entran. Un día sin datos deja un hueco.
@@ -264,8 +265,11 @@ Las gráficas semanales que hoy se arman con las tablas dinámicas de la hoja «
   - Todas las variables de una gráfica tienen la misma unidad; puede haber varios parámetros, que se distinguen por el trazo, como en el explorador.
   - Hasta 8 puntos por gráfica (§7.1). El color es el punto y la forma, la fuente.
   - Se dibuja el límite vigente de cada punto, si lo hay.
-- Debajo de cada gráfica, una tabla con los promedios de cada día y cada serie.
-- **Descargas:** cada gráfica como imagen (PNG), como todas las del dashboard (§7.1), y la semana en Excel, con una hoja por gráfica (días en filas, series en columnas).
+- **Como las gráficas del informe** (decidido el 2026-12-02, con la gráfica de fenoles del informe como referencia):
+  - el eje marca cada día con su fecha completa, «18/11/2026»; la etiqueta de cada punto y el título de la imagen usan la misma forma;
+  - cada punto lleva escrito su valor a la derecha, como en el informe: el promedio del día con los decimales del parámetro. Cuando los valores de un día quedarían uno encima del otro, se separan lo justo para leerlos, en el mismo orden que sus puntos.
+- **Sin tabla debajo de la gráfica** (decidido el 2026-12-02; hasta entonces había una con los promedios de cada día y cada serie): los valores están escritos en la gráfica y en el Excel.
+- **Descargas:** cada gráfica como imagen (PNG), descargada o copiada, como todas las del dashboard (§7.1), y la semana en Excel, con una hoja por gráfica (días en filas, series en columnas).
 - **Configuración inicial** (la crea la migración `dashboards/0004`; se ajusta en la administración):
 
 | Gráfica | Series |
@@ -439,7 +443,7 @@ El mismo de Avante, para mantener una sola forma de trabajar:
 | 1 | Importación del histórico de las dos tablas, con informe y revisión | El histórico completo está en la base y el informe está revisado |
 | 2 | Variables importantes y explorador de series con estadística | El fenol en 01, 08 y 10 y las otras cuatro variables se consultan sin Excel |
 | 3 | Captura manual validada por formatos, historial de cambios y exportación a Excel (a demanda y periódica) | Los tableristas dejan de llenar el Excel |
-| 4 | Gráficas semanales del ICAV, de lunes a domingo | Las gráficas del informe ICAV se sacan de la app, sin tablas dinámicas |
+| 4 | Gráficas semanales del ICAV, de miércoles a martes (hasta el 2026-12-02, de lunes a domingo) | Las gráficas del informe ICAV se sacan de la app, sin tablas dinámicas |
 | 5 | SLOP (§7.4): catálogo de ROMSS, formato de captura «SLOP», importación del histórico de «Entrada Datos», ventana del inventario y el informe diario | La jefatura de turno saca el informe diario de SLOP de la app, sin la tabla SLOP |
 | Al entrar en uso | **Quitar la importación desde Excel** (`apps/imports`, `import_maps/` y el comando `import_history`): desde ese momento los datos solo entran por la captura. Con ella desaparece el nombre «Nalco», que solo queda en los mapeos para leer el Excel histórico (decidido el 2026-11-09) | La app no tiene importación desde Excel ni ninguna mención a Nalco |
 | Luego | Análisis semanal automático (calificación del ICAV), consulta de Labviewer, lectura de PI, carga desde archivos, reporte diario de Fase I, alertas, indicadores calculados | — |
@@ -497,7 +501,7 @@ Cada fase se entrega funcionando y con pruebas. Prioridad de las pruebas:
 
 ### Decidido el 2026-10-26 (gráficas del ICAV, §7.3)
 - **Gráficas del ICAV:** una pestaña con las 8 gráficas semanales de la hoja «Graficas» de la tabla 2, configurables en la administración.
-- **Semana:** de lunes a domingo.
+- **Semana:** de lunes a domingo. (Desde el 2026-12-02, de miércoles a martes, §7.3.)
 - La calificación de la semana sigue pendiente (pendiente 11).
 - **Imagen de las gráficas:** todas las gráficas del dashboard se descargan como PNG, no solo las del ICAV (§7.1).
 
@@ -532,7 +536,12 @@ Cada fase se entrega funcionando y con pruebas. Prioridad de las pruebas:
 - **Movimientos negativos:** se aceptan, porque son correcciones de ROMSS: en 6 de los 10 del histórico el cuadre del día da 0 solo si se cuentan. Los parámetros de movimientos no tienen mínimo físico; el inventario sigue desde 0. Los 10 del histórico se volvieron a escribir en la captura para quitarles la marca de dudoso.
 - **Grupos de equipos:** ROMSS da un solo valor para «Sep Sur» (SE-3010, SE-3020 y SE-3030 sumados) y para «Topping» (U-150, U-200, U-250, U-2000 y U-2100). Cada grupo es **un punto propio**, «Sep Sur» y «Topping», con los equipos que reúne en su descripción (el código de un punto tiene hasta 30 caracteres): el valor se guarda tal como lo da ROMSS, sin asociarlo a uno de los equipos ni repartirlo entre ellos, porque ROMSS no dice cuánto es de cada uno. Los puntos SE-3010, SE-3020 y SE-3030 siguen siendo los de los análisis de BIOTA. Sep Norte y Sep Balance son un solo separador cada uno y usan los puntos SE-3050 y SE-3060 que ya existen.
 
-1. ~~**Tableristas**~~: decidido el 2026-10-20.
+### Decidido el 2026-12-02 (gráficas del ICAV y copiar imagen, §7.1 y §7.3)
+- **Semana del ICAV de miércoles a martes:** desde las 00:00 del miércoles hasta el final del martes. Reemplaza la de lunes a domingo del 2026-10-26. El archivo semanal de Exportaciones (§10) no cambia: sigue cortando el domingo.
+- **Gráficas del ICAV como las del informe:** las fechas como «18/11/2026» (en el eje, en la etiqueta de cada punto y en el título de la imagen) y el valor escrito sobre cada punto. Las demás gráficas del dashboard siguen como estaban.
+- **Sin tabla debajo de las gráficas del ICAV:** los valores están en la gráfica y en el Excel de la semana.
+- **Copiar imagen:** todas las gráficas del dashboard tienen, al lado de «Descargar imagen», un botón que copia esa misma imagen al portapapeles.
+
 1. ~~**Tableristas**~~: decidido el 2026-10-20.
 2. ~~**Capturista**~~: decidido el 2026-10-20.
 3. **BIOTA:** ¿en qué formato envía sus análisis?

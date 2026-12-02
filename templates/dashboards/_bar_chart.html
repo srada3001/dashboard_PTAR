@@ -1,11 +1,15 @@
 {% comment %}
 Bars drawn by static/js/charts.js (BarChart) from the data in the <script> that follows it: one bar
 per category, with its value and its share of the total. Context: chart, chart_id, title, image and
-image_title (the PNG's file name and title).
+image_title (the PNG's file name and title; it is downloaded or copied to the clipboard, as on every
+chart).
 {% endcomment %}
 <figure class="grafica" data-chart="{{ chart_id }}" data-bars>
   <div class="grafica__controles">
-    <button type="button" class="boton boton--secundario boton--imagen" data-image="{{ image }}" data-image-title="{{ image_title }}">Descargar imagen</button>
+    <div class="grafica__imagen" data-image="{{ image }}" data-image-title="{{ image_title }}">
+      <button type="button" class="boton boton--secundario boton--imagen" data-copy hidden>Copiar imagen</button>
+      <button type="button" class="boton boton--secundario boton--imagen" data-download>Descargar imagen</button>
+    </div>
   </div>
   <div class="grafica__lienzo" data-canvas role="img" aria-label="Gráfica de barras de {{ title }}{% if chart.unit %} en {{ chart.unit }}{% endif %}; los valores están en la tabla."></div>
 </figure>

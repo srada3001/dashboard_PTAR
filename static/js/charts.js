@@ -9,7 +9,10 @@
    - dashed lines are the limits, each in its point's color, only while they are in force;
    - the buttons above hide and show parameters, points and sources;
    - charts of the same data-group zoom together;
-   - a data-image button downloads what is visible as a PNG, with a title and a legend.
+   - the ICAV charts, like the report's, label each day with its full date ("18/11/2026") and
+     write every value beside its marker, spread apart where values of a day would touch;
+   - under data-image, one button downloads what is visible as a PNG, with a title and a legend,
+     and the one beside it copies that same image to the clipboard.
    Times arrive as Bogotá's wall clock in UTC seconds and the chart draws in UTC, so it shows
    Bogotá's hours whatever the browser's time zone. */
 
@@ -20,10 +23,14 @@
   const FONT = '"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
   const DAY = 86400;
   const MANY = 3000; // past this, a series is drawn without markers
+  const VALUE_SIZE = 11; // px, the values written over the markers
+  const VALUE_GAP = 4; // px between a marker and its value
   const WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
   const PERIOD_NOTES = { day: "Promedios diarios", week: "Promedios semanales", month: "Promedios mensuales" };
   const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
     "septiembre", "octubre", "noviembre", "diciembre"];
+  // An image can go to the clipboard only from a secure page (https or localhost) of a recent browser.
+  const CAN_COPY = Boolean(window.isSecureContext && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write);
 
   const pad = (n) => String(n).padStart(2, "0");
 
@@ -44,6 +51,12 @@
     return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
   }
 
+  /** "18/11/2026", as the ICAV report writes its dates. */
+  function fullDate(t) {
+    const d = new Date(t * 1000);
+    return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+  }
+
   /** When a sample was taken, with the precision it is known: hour, a. m./p. m. or the day. */
   function whenText(t, precision) {
     const d = new Date(t * 1000);
@@ -55,11 +68,11 @@
     }
   }
 
-  function periodText(t, period) {
+  function periodText(t, period, date = dayText) {
     const d = new Date(t * 1000);
-    if (period === "week") return `Semana del ${dayText(t)}`;
+    if (period === "week") return `Semana del ${date(t)}`;
     if (period === "month") return `${MONTHS[d.getUTCMonth()]} de ${d.getUTCFullYear()}`;
-    return dayText(t);
+    return date(t);
   }
 
   /** The longest step between two samples that still draws a line. */
@@ -71,6 +84,162 @@
     steps.sort((a, b) => a - b);
     return Math.max(3 * steps[Math.floor(steps.length / 2)], DAY);
   }
+
+  // ------------------------------------------------------------ values written over the markers
+
+  /** The value beside a marker, with its parameter's decimals, as in the report: on its right, in
+      dark ink with a white halo so that it reads over a line. */
+  function valueLabel() {
+    return {
+      show: true,
+      position: "right",
+      distance: VALUE_GAP,
+      offset: [0, 0], // back where ECharts puts it on every redraw; valueShift moves it
+      color: INK.text,
+      fontFamily: FONT,
+      fontSize: VALUE_SIZE,
+      textBorderColor: "#ffffff",
+      textBorderWidth: 3,
+      formatter: (params) => (params.value[1] === null ? "" : number(params.value[1], params.data.decimals)),
+    };
+  }
+
+  /** The top and bottom (px) between which values may go: the plot, and one line over it. */
+  function valueBounds(chart, height) {
+    try {
+      const rect = chart.getModel().getComponent("grid").coordinateSystem.getRect();
+      return [Math.max(0, rect.y - height), rect.y + rect.height];
+    } catch (error) {
+      return [0, chart.getHeight()];
+    }
+  }
+
+  /** How far down each value goes from where ECharts writes it, centered beside its marker
+      ({"series:item" → dy, px}). Each value sits just over the line through its marker. Within a
+      day, values that would touch are spread apart as little as possible, in the order of their
+      markers (top to bottom) and inside the plot. */
+  function placeValues(chart, series, height) {
+    const days = new Map(); // {time: [{key, y}]}
+    series.forEach(({ items }, s) => {
+      items.forEach((item, i) => {
+        const [time, value] = item.value;
+        if (value === null) return;
+        const y = chart.convertToPixel({ gridIndex: 0 }, [time, value])[1];
+        if (!days.has(time)) days.set(time, []);
+        days.get(time).push({ key: `${s}:${i}`, y });
+      });
+    });
+    const [ceiling, floor] = valueBounds(chart, height);
+    const line = height + 1; // a value and the space under it
+    const shifts = new Map();
+    for (const values of days.values()) {
+      values.sort((a, b) => a.y - b.y);
+      // The tops wanted, less the spacing (n lines for the n-th value), must not decrease: the
+      // closest such tops are the means of runs of them (pool adjacent violators), kept inside
+      // the plot.
+      const runs = [];
+      values.forEach((value, n) => {
+        runs.push({ sum: value.y - height + 3 - n * line, count: 1 });
+        while (runs.length > 1 && runs.at(-2).sum / runs.at(-2).count > runs.at(-1).sum / runs.at(-1).count) {
+          const last = runs.pop();
+          runs.at(-1).sum += last.sum;
+          runs.at(-1).count += last.count;
+        }
+      });
+      const lowest = Math.max(floor - height - (values.length - 1) * line, ceiling);
+      let n = 0;
+      for (const run of runs) {
+        const top = Math.min(Math.max(run.sum / run.count, ceiling), lowest);
+        for (let k = 0; k < run.count; k++, n++) {
+          shifts.set(values[n].key, top + n * line - (values[n].y - height / 2));
+        }
+      }
+    }
+    return shifts;
+  }
+
+  /** How far down to move a value (dy, px). ECharts asks value by value, after laying the chart
+      out; all of them are placed on the first ask, and again after a resize. */
+  function valueShift(chart, written, params) {
+    const size = `${chart.getWidth()}x${chart.getHeight()}`;
+    if (written.size !== size) {
+      written.size = size;
+      written.shifts = placeValues(chart, written.series, params.labelRect.height);
+    }
+    const dy = written.shifts.get(`${params.seriesIndex}:${params.dataIndex}`);
+    return dy ? { dy } : {};
+  }
+
+  // ------------------------------------------------------------ images: download and copy
+
+  /** A chart drawn offscreen at the size of the images, as a PNG (data URL); `build(chart)` gives
+      its option. */
+  function picture(build) {
+    const box = document.createElement("div");
+    box.style.cssText = "position: fixed; left: -10000px; top: 0; width: 1100px; height: 620px;";
+    document.body.appendChild(box);
+    const chart = echarts.init(box, null, { locale: "ES", renderer: "canvas" });
+    try {
+      chart.setOption(build(chart));
+      return chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: "#ffffff" });
+    } finally {
+      chart.dispose();
+      box.remove();
+    }
+  }
+
+  function save(url, name) {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+  }
+
+  function pngBlob(url) {
+    const bytes = atob(url.slice(url.indexOf(",") + 1));
+    const array = new Uint8Array(bytes.length);
+    for (let i = 0; i < bytes.length; i++) array[i] = bytes.charCodeAt(i);
+    return new Blob([array], { type: "image/png" });
+  }
+
+  let status = null; // says to screen readers whether the image was copied
+  const restoring = new WeakMap();
+
+  /** The button says for a moment how the copy went. */
+  function tell(button, text) {
+    if (status) status.textContent = text;
+    if (!button.dataset.label) button.dataset.label = button.textContent;
+    button.textContent = text;
+    clearTimeout(restoring.get(button));
+    restoring.set(button, setTimeout(() => { button.textContent = button.dataset.label; }, 2500));
+  }
+
+  /** Puts the image on the clipboard, to paste it straight in the report. */
+  function copy(button, url) {
+    let copied;
+    try {
+      copied = navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob(url) })]);
+    } catch (error) {
+      copied = Promise.reject(error);
+    }
+    copied.then(() => tell(button, "Imagen copiada"), () => tell(button, "No se pudo copiar"));
+  }
+
+  /** The two buttons of a chart: download and copy the PNG that `image(title)` draws. The copy
+      button is shown only where the browser can copy images. */
+  function imageButtons(figure, image) {
+    const tools = figure.querySelector("[data-image]");
+    if (!tools) return;
+    const { image: name, imageTitle: title } = tools.dataset;
+    tools.querySelector("[data-download]").addEventListener("click", () => save(image(title), name));
+    const button = tools.querySelector("[data-copy]");
+    if (button && CAN_COPY) {
+      button.hidden = false;
+      button.addEventListener("click", () => copy(button, image(title)));
+    }
+  }
+
+  // ------------------------------------------------------------ charts
 
   class Chart {
     constructor(figure) {
@@ -88,6 +257,7 @@
       }
       new ResizeObserver(() => this.chart.resize()).observe(this.canvas);
       this.listen();
+      imageButtons(figure, (title) => this.image(title));
       this.draw();
     }
 
@@ -100,9 +270,6 @@
       });
       this.figure.querySelectorAll("[data-source]").forEach((button) => {
         button.addEventListener("click", () => this.toggle(button, this.hiddenSources, Number(button.dataset.source)));
-      });
-      this.figure.querySelectorAll("[data-image]").forEach((button) => {
-        button.addEventListener("click", () => this.download(button));
       });
     }
 
@@ -127,7 +294,7 @@
         const [t, value] = row;
         if (previous !== null && t - previous > limit) items.push({ value: [(previous + t) * 500, null] });
         const qualified = period ? row[3] > 0 : row[2] !== "";
-        const item = { value: [t * 1000, value], row };
+        const item = { value: [t * 1000, value], row, decimals: series.decimals };
         if (qualified) {
           item.itemStyle = { color: "#ffffff", borderColor: color, borderWidth: 1.5 };
           item.symbolSize = 9;
@@ -148,10 +315,18 @@
         const [t, mean, n, qualified] = row;
         const [one, many] = this.data.countLabel || ["muestra", "muestras"]; // the SLOP counts days
         const detail = `${n} ${n === 1 ? one : many}${qualified ? `, ${qualified} con «&lt;» o «&gt;»` : ""}`;
-        return `${name}<br>${periodText(t, period)}: <b>${number(mean, decimals)}</b>${units}<br><span style="color:${INK.soft}">${detail}</span>`;
+        const when = periodText(t, period, this.data.fullDates ? fullDate : dayText);
+        return `${name}<br>${when}: <b>${number(mean, decimals)}</b>${units}<br><span style="color:${INK.soft}">${detail}</span>`;
       }
       const [t, value, qualifier, precision] = row;
       return `${name}<br>${whenText(t, precision)}: <b>${escape(qualifier)}${number(value, decimals)}</b>${units}`;
+    }
+
+    /** A day on an axis that has one label per day: "18/11/2026" (the ICAV) or "lun 19". */
+    dayLabel(t) {
+      if (this.data.fullDates) return fullDate(t);
+      const d = new Date(t * 1000);
+      return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()}`;
     }
 
     draw() {
@@ -159,67 +334,67 @@
     }
 
     /** The visible series as a PNG, with a title and a legend, to paste in a report. */
-    download(button) {
-      const box = document.createElement("div");
-      box.style.cssText = "position: fixed; left: -10000px; top: 0; width: 1100px; height: 620px;";
-      document.body.appendChild(box);
-      const chart = echarts.init(box, null, { locale: "ES", renderer: "canvas" });
-      const option = this.option();
-      const names = this.drawn.map((s) => s.name);
-      const limits = [...new Set(this.data.limits.filter((l) => !this.hiddenPoints.has(l.point)).map((l) => l.text))];
-      const rows = Math.ceil(names.length / 4);
-      let title = button.dataset.imageTitle;
-      // A zoomed chart (the explorer) is saved as it is seen, and its title says so.
-      const [zoomed] = this.chart.getOption().dataZoom || [];
-      if (zoomed && zoomed.startValue != null && (zoomed.start > 0 || zoomed.end < 100)) {
-        option.xAxis.min = zoomed.startValue;
-        option.xAxis.max = zoomed.endValue;
-        title += ` (acercamiento: del ${dayText(zoomed.startValue / 1000)} al ${dayText(zoomed.endValue / 1000 - 1)})`; // the axis ends at 00:00 of the next day
-      }
-      option.title = {
-        text: title,
-        subtext: [...limits, PERIOD_NOTES[this.data.period] || ""].filter(Boolean).join(" · "),
-        left: 16,
-        top: 10,
-        textStyle: { fontFamily: FONT, fontSize: 16, fontWeight: 600, color: INK.text },
-        subtextStyle: { fontFamily: FONT, fontSize: 12, color: INK.soft },
-      };
-      option.legend = {
-        data: names, left: 16, right: 16, bottom: 10, itemWidth: 24, itemGap: 16,
-        textStyle: { fontFamily: FONT, fontSize: 12, color: INK.text },
-      };
-      option.grid = { ...option.grid, left: 16, right: 24, top: 100, bottom: 24 + rows * 24 };
-      option.dataZoom = [];
-      chart.setOption(option);
-      const link = document.createElement("a");
-      link.href = chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: "#ffffff" });
-      link.download = button.dataset.image;
-      link.click();
-      chart.dispose();
-      box.remove();
+    image(title) {
+      return picture((chart) => {
+        const option = this.option(chart);
+        const names = this.drawn.map((s) => s.name);
+        const limits = [...new Set(this.data.limits.filter((l) => !this.hiddenPoints.has(l.point)).map((l) => l.text))];
+        const rows = Math.ceil(names.length / 4);
+        let text = title;
+        // A zoomed chart (the explorer) is saved as it is seen, and its title says so.
+        const [zoomed] = this.chart.getOption().dataZoom || [];
+        if (zoomed && zoomed.startValue != null && (zoomed.start > 0 || zoomed.end < 100)) {
+          option.xAxis.min = zoomed.startValue;
+          option.xAxis.max = zoomed.endValue;
+          text += ` (acercamiento: del ${dayText(zoomed.startValue / 1000)} al ${dayText(zoomed.endValue / 1000 - 1)})`; // the axis ends at 00:00 of the next day
+        }
+        option.title = {
+          text,
+          subtext: [...limits, PERIOD_NOTES[this.data.period] || ""].filter(Boolean).join(" · "),
+          left: 16,
+          top: 10,
+          textStyle: { fontFamily: FONT, fontSize: 16, fontWeight: 600, color: INK.text },
+          subtextStyle: { fontFamily: FONT, fontSize: 12, color: INK.soft },
+        };
+        option.legend = {
+          data: names, left: 16, right: 16, bottom: 10, itemWidth: 24, itemGap: 16,
+          textStyle: { fontFamily: FONT, fontSize: 12, color: INK.text },
+        };
+        option.grid = { ...option.grid, left: 16, right: this.data.valueLabels ? 48 : 24, top: 100, bottom: 24 + rows * 24 };
+        option.dataZoom = [];
+        return option;
+      });
     }
 
-    option() {
-      const { parameters, points, sources, limits, start, end, unit } = this.data;
+    /** The ECharts option of the visible series, for `chart` (this one, or the image's). */
+    option(chart = this.chart) {
+      const { parameters, points, sources, limits, start, end, unit, valueLabels } = this.data;
       const series = [];
+      // The values written over the markers (the ICAV charts): where each one goes is worked out
+      // for the whole chart at once, when ECharts lays it out (valueShift).
+      const written = valueLabels ? { series: [], size: null, shifts: null } : null;
       this.drawn = this.data.series.filter((s) => this.visible(s));
       for (const s of this.drawn) {
         const color = points[s.point].color;
         const dash = parameters[s.parameter].dash;
         const items = this.items(s, color);
         const many = items.length > MANY;
+        const symbolSize = items.length > 400 ? 5 : 7;
+        if (written) written.series.push({ items });
         series.push({
           type: "line",
           name: s.name,
           data: items,
           symbol: sources[s.source].symbol,
-          symbolSize: items.length > 400 ? 5 : 7,
+          symbolSize,
           showSymbol: !many,
           sampling: many ? "lttb" : undefined,
           connectNulls: false,
           color,
           lineStyle: { width: 1.5, color, opacity: 0.85, type: dash.length ? dash : "solid" },
           emphasis: { focus: "series", lineStyle: { width: 2 } },
+          label: written ? valueLabel() : undefined,
+          labelLayout: written ? (params) => valueShift(chart, written, params) : undefined,
           animation: false,
           z: 2,
         });
@@ -246,7 +421,8 @@
         useUTC: true,
         animation: false,
         textStyle: { fontFamily: FONT, color: INK.text },
-        grid: { left: 8, right: 16, top: 28, bottom: zoom ? 56 : 8, containLabel: true },
+        // Room on the right for the values of the last day and for its date.
+        grid: { left: 8, right: valueLabels ? 48 : 16, top: 28, bottom: zoom ? 56 : 8, containLabel: true },
         tooltip: {
           trigger: "item",
           confine: true,
@@ -261,12 +437,12 @@
           max: end * 1000,
           axisLine: { lineStyle: { color: INK.axis } },
           axisTick: { lineStyle: { color: INK.axis } },
-          // A week (the ICAV charts): one label per day, with its weekday.
+          // A week or a month of days (the ICAV and the SLOP): one label per day.
           minInterval: this.data.days ? DAY * 1000 : undefined,
           axisLabel: {
             color: INK.soft,
             hideOverlap: true,
-            formatter: this.data.days ? (v) => `${WEEKDAYS[new Date(v).getUTCDay()]} ${new Date(v).getUTCDate()}` : undefined,
+            formatter: this.data.days ? (v) => this.dayLabel(v / 1000) : undefined,
           },
           splitLine: { show: false },
           // Only a guide line: if it also triggered the (per item) tooltip, ECharts would call the
@@ -296,9 +472,7 @@
       this.canvas = figure.querySelector("[data-canvas]");
       this.chart = echarts.init(this.canvas, null, { locale: "ES", renderer: "canvas" });
       new ResizeObserver(() => this.chart.resize()).observe(this.canvas);
-      figure.querySelectorAll("[data-image]").forEach((button) => {
-        button.addEventListener("click", () => this.download(button));
-      });
+      imageButtons(figure, (title) => this.image(title));
       this.chart.setOption(this.option());
     }
 
@@ -359,28 +533,27 @@
       };
     }
 
-    download(button) {
-      const box = document.createElement("div");
-      box.style.cssText = "position: fixed; left: -10000px; top: 0; width: 1100px; height: 620px;";
-      document.body.appendChild(box);
-      const chart = echarts.init(box, null, { locale: "ES", renderer: "canvas" });
-      const option = this.option();
-      option.title = {
-        text: button.dataset.imageTitle, left: 16, top: 10,
-        textStyle: { fontFamily: FONT, fontSize: 16, fontWeight: 600, color: INK.text },
-      };
-      option.grid = { ...option.grid, left: 16, right: 24, top: 72, bottom: 24 };
-      chart.setOption(option);
-      const link = document.createElement("a");
-      link.href = chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: "#ffffff" });
-      link.download = button.dataset.image;
-      link.click();
-      chart.dispose();
-      box.remove();
+    /** The bars as a PNG, with a title. */
+    image(title) {
+      return picture(() => {
+        const option = this.option();
+        option.title = {
+          text: title, left: 16, top: 10,
+          textStyle: { fontFamily: FONT, fontSize: 16, fontWeight: 600, color: INK.text },
+        };
+        option.grid = { ...option.grid, left: 16, right: 24, top: 72, bottom: 24 };
+        return option;
+      });
     }
   }
 
   function start() {
+    if (CAN_COPY) {
+      status = document.createElement("p");
+      status.className = "sr-only";
+      status.setAttribute("role", "status");
+      document.body.appendChild(status);
+    }
     document.querySelectorAll("figure[data-chart]").forEach((figure) => {
       if ("bars" in figure.dataset) new BarChart(figure);
       else new Chart(figure);

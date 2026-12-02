@@ -182,6 +182,8 @@ class TestImportantVariables:
         html = page(admin_client, end=DAY.isoformat(), days=7)
         assert 'data-image="fenoles_2026-10-13_2026-10-19.png"' in html
         assert 'data-image-title="Fenoles (mg/L) · del 2026-10-13 al 2026-10-19"' in html
+        # Beside it, a button copies the same image (charts.js shows it where the browser can copy images).
+        assert "data-copy hidden>Copiar imagen</button>" in html and "data-download>Descargar imagen</button>" in html
 
     def test_no_data_in_the_week_is_never_compliance(self, admin_user, admin_client, phenols_card, phenols_biota, outlet, phenols):
         Limit.objects.create(point=outlet, parameter=phenols, kind=Limit.Kind.DISCHARGE, max_value=0.2)
@@ -321,6 +323,7 @@ class TestExplorer:
         html = engineer_client.get(reverse("explorer"), self.query([phenols, cod], [outlet], start=DAY, end=DAY)).content.decode()
         assert 'data-image="fenoles-dqo_2026-10-19_2026-10-19.png"' in html  # one chart: same unit
         assert 'data-image-title="Fenoles, DQO (mg/L) · del 2026-10-19 al 2026-10-19"' in html
+        assert html.count("data-copy hidden>Copiar imagen</button>") == 1
 
     def test_percent_outside_the_limit(self, admin_user, engineer_client, phenols_biota, phenols, outlet):
         Limit.objects.create(point=outlet, parameter=phenols, kind=Limit.Kind.DISCHARGE, max_value=0.2)
