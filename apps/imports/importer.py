@@ -9,7 +9,9 @@ For each mapped table of a workbook:
    are not imported at all, and both go to the report;
 4. values outside the parameter's physical range are imported as suspect;
 5. what already is in the database is never changed: the same value counts as already present,
-   another value is reported.
+   another value is reported. Nor is a value someone deleted in the app brought back: when a
+   sample has no value and the file has the very value that was deleted (a typo removed in the
+   capture may still be in the Excel), it is reported and skipped. Another value is imported.
 Every measurement created leaves its "create" history row, with the batch. A dry run does all of
 it inside a transaction that is rolled back, so its report is exactly what a real run would do.
 """
@@ -243,10 +245,24 @@ class TableImporter:
             for m in Measurement.objects.filter(variable__in=list(variables.values()))
             .values("variable_id", "taken_at", "value", "qualifier")
         }
+        deleted = defaultdict(set)  # {(variable id, taken_at): {(value, qualifier) deleted}}
+        for h in MeasurementHistory.objects.filter(
+            variable__in=list(variables.values()), action=MeasurementHistory.Action.DELETE
+        ).values("variable_id", "taken_at", "old_value", "old_qualifier"):
+            deleted[(h["variable_id"], h["taken_at"])].add((h["old_value"], h["old_qualifier"]))
         new = []
         for candidate in self.resolved:
             variable = variables[candidate.column.variable_key]
             present = existing.get((variable.pk, candidate.taken_at))
+            if present is None and (candidate.value, candidate.qualifier) in deleted.get((variable.pk, candidate.taken_at), ()):
+                self.counts["deleted_in_app"] += 1
+                self.report["deleted_in_app"].append({
+                    "variable": str(variable),
+                    "taken_at": format_taken_at(candidate.taken_at, candidate.precision),
+                    "value": show_value(candidate.qualifier, candidate.value),
+                    "row": candidate.row,
+                })
+                continue
             if present is not None:
                 if present == (candidate.value, candidate.qualifier):
                     self.counts["already_present"] += 1

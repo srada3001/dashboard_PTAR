@@ -23,6 +23,7 @@ pytestmark = pytest.mark.django_db
 DAY = datetime.date(2026, 11, 16)
 BEFORE = DAY - datetime.timedelta(days=1)
 MIGRATION = importlib.import_module("apps.catalog.migrations.0015_slop")
+NEGATIVE = importlib.import_module("apps.catalog.migrations.0016_slop_negative_movements")
 
 
 @pytest.fixture
@@ -30,6 +31,7 @@ def catalog(biota):
     """The SLOP catalog, as the migration creates it on a database that already has a catalog."""
     SamplingPoint.objects.create(code="SE-3050", name="Separador SE-3050")
     MIGRATION.create_slop(django_apps, None)
+    NEGATIVE.allow_negative_movements(django_apps, None)
     return slop.find_variables()  # {item key: Variable}
 
 
@@ -86,7 +88,17 @@ class TestCatalog:
         window = Limit.objects.get(point__code="Tanques de SLOP", parameter__code="Inventario SLOP")
         assert (window.kind, window.min_value, window.max_value) == (Limit.Kind.OPERATING, None, 25000)
         assert {v.parameter.unit for v in form.variables.all()} == {"bbl"}
-        assert {v.parameter.physical_min for v in form.variables.all()} == {0}
+        # Movements may be negative (ROMSS's corrections); the inventory never is.
+        minimums = {v.parameter.code: v.parameter.physical_min for v in form.variables.all()}
+        assert minimums.pop("Inventario SLOP") == 0
+        assert set(minimums.values()) == {None}
+
+    def test_a_minimum_set_in_the_admin_is_kept(self, catalog):
+        from apps.catalog.models import Parameter
+
+        Parameter.objects.filter(code="SLOP drenado").update(physical_min=-500)
+        NEGATIVE.allow_negative_movements(django_apps, None)
+        assert Parameter.objects.get(code="SLOP drenado").physical_min == -500
 
     def test_groups_are_one_point_and_existing_separators_are_reused(self, catalog):
         assert SamplingPoint.objects.filter(code="Sep Sur").exists() and SamplingPoint.objects.filter(code="Topping").exists()
@@ -264,9 +276,11 @@ class TestImport:
         workbook = write_workbook(tmp_path / "slop.xlsx", {("Entrada Datos", "Tabla1"): [
             ["DIA", "SLOP INVENTARIO ", "ENTRE COMBUS"],
             [datetime.datetime(2026, 7, 18), 28636.16, 0],
-            [datetime.datetime(2026, 7, 19), 29228.45, -7.89],  # a negative movement: suspect
+            [datetime.datetime(2026, 7, 19), 29228.45, -7.89],  # a negative movement: a ROMSS correction
+            [datetime.datetime(2026, 7, 20), -5, 0],  # a negative inventory: suspect
         ]})
         [batch] = import_workbook(workbook, admin_user, maps_dir=maps, now=NOW + datetime.timedelta(days=60))
-        assert batch.counts["imported"] == 4 and batch.counts["suspect"] == 1
+        assert batch.counts["imported"] == 6 and batch.counts["suspect"] == 1
         fuel = Measurement.objects.filter(variable=catalog[slop.FUEL_OIL.key]).order_by("taken_at")
-        assert [(m.value, m.suspect, m.time_precision) for m in fuel] == [(0, False, "day"), (-7.89, True, "day")]
+        assert [(m.value, m.suspect, m.time_precision) for m in fuel] == [(0, False, "day"), (-7.89, False, "day"), (0, False, "day")]
+        assert Measurement.objects.get(variable=catalog[slop.INVENTORY.key], value=-5).suspect

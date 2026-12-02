@@ -8,6 +8,7 @@ SUMMARY = [
     ("imported", "Mediciones importadas"),
     ("already_present", "Ya estaban en la base (iguales)"),
     ("existing_conflicts", "Ya estaban con otro valor (no se tocaron)"),
+    ("deleted_in_app", "Borradas en la app (no se vuelven a traer)"),
     ("suspect", "Dudosas (fuera del rango físico)"),
     ("qualified", "Con calificador (< o >)"),
     ("text_numbers", "Números escritos como texto"),

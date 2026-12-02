@@ -271,10 +271,14 @@ span.barra__inicio { border-color: transparent; padding-left: 12px; }
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-auto-rows: 1fr; /* every card as tall as the tallest one, also across rows */
   gap: 16px;
 }
+.formatos > li { display: flex; }
 
-.formato { padding: 18px 20px; }
+/* The card fills its cell; the shape and the number of variables go at the bottom of every card. */
+.formato { padding: 18px 20px; flex: 1; display: flex; flex-direction: column; }
+.formato .formato__detalle:last-child { margin-top: auto; padding-top: 6px; }
 
 .formato__fuente {
   font-family: var(--font-cond);
@@ -538,7 +542,7 @@ p.sin-datos { margin: 8px 0 12px; }
 .aviso-celda__botones { display: flex; gap: 8px; }
 .aviso-celda__botones .boton { padding: 7px 14px; font-size: 14px; }
 
-a.formato { display: block; color: inherit; text-decoration: none; transition: border-color .15s; }
+a.formato { display: flex; color: inherit; text-decoration: none; transition: border-color .15s; }
 a.formato:hover { border-color: var(--accent); }
 a.formato:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 

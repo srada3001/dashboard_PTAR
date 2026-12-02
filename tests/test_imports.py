@@ -159,6 +159,30 @@ class TestTable1:
         assert again.report["existing_conflicts"][0]["existing"] == "7,4"
         assert Measurement.objects.filter(value=7.4).exists()
 
+    def test_a_value_deleted_in_the_app_is_not_brought_back(self, table1, maps, admin_user):
+        from apps.measurements import records
+
+        run(table1, admin_user, maps)
+        typo = Measurement.objects.get(value=7.3)  # corrected in the capture: "Error de digitación"
+        records.delete(typo, admin_user, reason="Error de digitación")
+        [again] = run(table1, admin_user, maps)
+        assert again.counts["imported"] == 0
+        assert again.counts["deleted_in_app"] == 1
+        assert again.report["deleted_in_app"][0]["value"] == "7,3"
+        assert not Measurement.objects.filter(value=7.3).exists()
+
+    def test_another_value_where_one_was_deleted_is_imported(self, table1, maps, admin_user):
+        from apps.measurements import records
+
+        run(table1, admin_user, maps)
+        typo = Measurement.objects.get(value=7.3)
+        typo.value = 3.7  # what was typed in the app, and deleted; the file has 7.3
+        typo.save()
+        records.delete(typo, admin_user, reason="Error de digitación")
+        [again] = run(table1, admin_user, maps)
+        assert again.counts["imported"] == 1 and not again.counts.get("deleted_in_app")
+        assert Measurement.objects.filter(value=7.3).exists()
+
     def test_a_dry_run_saves_nothing_but_its_report(self, table1, maps, admin_user):
         [batch] = run(table1, admin_user, maps, dry_run=True)
         assert batch.counts["imported"] == 8

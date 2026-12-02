@@ -53,7 +53,7 @@ Problemas de hoy (ver los números en §16):
 | Corrientes de llegada | Separadores SE-3010, SE-3020, SE-3030, SE-3050, SE-3060; agua agria; sodas K-4090, K-4091, K-4092, K-4094, D-4006; DIAPAC (afluente, cámaras A y B); Ecodiesel; aguas agrias T-2590, T-4841, D-1170, D-305, D-307, T-308, D-503, D-554, D-4206 |
 | SLOP (§7.4) | «Tanques de SLOP» (el inventario); plantas que entregan o reciben SLOP: U-2700 (UOP I), U-4200 (UOP II), U-550 (Orthoflow), U-4700 (HDT), U-2800 (Viscorreductora), «Topping» (U-150, U-200, U-250, U-2000 y U-2100), D-3381 (Parafinas/Aromáticos); colectores: «Sep Sur» (SE-3010, SE-3020 y SE-3030), SE-3050 (Sep Norte), SE-3060 (Sep Balance) y U-4000 (tratamiento de lodos, Tricanter); destinos «Combustóleo» y «Gasóleo». «Sep Sur» y «Topping» son un punto cada uno porque ROMSS da un solo valor para el grupo (decidido el 2026-11-18); su descripción dice qué equipos reúne. Los crea la migración `catalog/0015`, en la zona «SLOP», salvo SE-3050 y SE-3060, que ya existían |
 
-**Parámetros** (catálogo inicial): temperatura, pH, fenoles, SST, sólidos sedimentables (SSED), grasas y aceites (G&A), sólidos totales, DQO, DQO soluble, DBO5, nitrógeno total, N-NH3, fósforo total, sulfuros, H2S, RSH (mercaptanos), sulfatos, cloruros, conductividad, turbidez, hierro y otros metales (Cd, Cu, Cr, Ni, Pb, Se, V, Zn), oxígeno disuelto, recuento microbiológico (ufc/mL), índice volumétrico de lodos (IVL), relación alimento/microorganismos (F/M), flujo, nivel y tiempo de retención. Para el SLOP (§7.4), en barriles y con rango físico desde 0: inventario de SLOP, SLOP recibido, SLOP recuperado, SLOP drenado, lodos entregados y SLOP entregado.
+**Parámetros** (catálogo inicial): temperatura, pH, fenoles, SST, sólidos sedimentables (SSED), grasas y aceites (G&A), sólidos totales, DQO, DQO soluble, DBO5, nitrógeno total, N-NH3, fósforo total, sulfuros, H2S, RSH (mercaptanos), sulfatos, cloruros, conductividad, turbidez, hierro y otros metales (Cd, Cu, Cr, Ni, Pb, Se, V, Zn), oxígeno disuelto, recuento microbiológico (ufc/mL), índice volumétrico de lodos (IVL), relación alimento/microorganismos (F/M), flujo, nivel y tiempo de retención. Para el SLOP (§7.4), en barriles: inventario de SLOP, con rango físico desde 0, y los movimientos, sin mínimo: SLOP recibido, SLOP recuperado, SLOP drenado, lodos entregados y SLOP entregado.
 
 Las equivalencias entre nombres de fuentes distintas están pendientes (§15). Por ejemplo, "SS" de Labviewer y "SST" de BIOTA.
 
@@ -297,7 +297,7 @@ Reemplaza la hoja «Jefatura Turno» de la tabla SLOP: el informe diario de gene
 
 Son 24. Los totales y el cuadre no se guardan: los calcula la app. «Sep Sur» y «Topping» son puntos propios, uno por grupo, porque ROMSS da un solo valor para todos sus equipos (§15, decidido el 2026-11-18).
 
-Las variables, el formato «SLOP» y la ventana son datos del catálogo (los crea la migración `catalog/0015`; se ajustan en el admin). Las filas del informe y sus fórmulas son las de la hoja y están en el código (`apps/dashboards/slop.py`), por el código del punto y del parámetro: una planta nueva necesita programar. Todos los parámetros del SLOP tienen rango físico desde 0, así que un movimiento negativo se rechaza en la captura y, en el histórico, entra como dudoso: no cuenta en los totales y ese día queda incompleto, hasta que el administrador lo corrija o lo borre desde la captura (§9).
+Las variables, el formato «SLOP» y la ventana son datos del catálogo (los crea la migración `catalog/0015`; se ajustan en el admin). Las filas del informe y sus fórmulas son las de la hoja y están en el código (`apps/dashboards/slop.py`), por el código del punto y del parámetro: una planta nueva necesita programar. El inventario tiene rango físico desde 0: un inventario negativo se rechaza en la captura y, en el histórico, entra como dudoso (no cuenta y ese día queda incompleto). **Los movimientos pueden ser negativos** (decidido el 2026-11-18): ROMSS registra así sus correcciones, y con ellos el cuadre del día da 0. Por eso sus parámetros no tienen mínimo físico (migración `catalog/0016`).
 
 **Cálculos de cada día:**
 - **Recuperado de plantas (bruto):** la suma de lo recibido de las siete plantas.
@@ -373,6 +373,8 @@ Las variables, el formato «SLOP» y la ventana son datos del catálogo (los cre
 
 **Proceso:**
 - Un script idempotente, que se puede correr en seco (`--dry-run`), y un informe de lo que no se pudo mapear, quedó como NaN o quedó dudoso. Volver a correrlo no duplica nada ni cambia lo que ya está en la base: un valor que ya existe con otro número se reporta y no se toca.
+- **Lo que se borró en la app no vuelve** (decidido el 2026-11-18): si una muestra no tiene valor y el Excel trae justo el valor que alguien borró en la captura (un error de digitación que sigue en el Excel), no se importa y el informe lo lista en «Borradas en la app». Si el Excel trae otro número, se importa: lo que se borró fue el valor mal digitado.
+- Las diferencias entre lo capturado en la app y el Excel las decide el usuario. El 2026-11-18 decidió corregir con la tabla 1 tres SST de BA-4005C mal digitadas en la captura (20000, 4000 y 7,3 → 72, 100 y 30), con el motivo «Corregido con la tabla 1 del 2026-11-18»; las otras cinco diferencias (una SST y cuatro flujos de PI) quedaron como se capturaron.
 - **Se importa en local y se revisa el informe allí.** Después, la base local reemplaza la de producción (decidido el 2026-10-18): se pierde lo que se haya creado en producción, y viaja lo que haya en la base local, también sus usuarios. El procedimiento está en `docs/DESPLIEGUE.md`.
 - **Claude (el asistente de desarrollo) revisa uno por uno los valores que no se mapean automáticamente** y propone su mapeo. **Cuando no puede decidir con certeza, consulta al usuario** antes de importar. No se inventan mapeos dudosos.
 - Los Excel originales se conservan fuera del repositorio como respaldo.
@@ -527,6 +529,7 @@ Cada fase se entrega funcionando y con pruebas. Prioridad de las pruebas:
 - **El SLOP entra en el alcance:** la hoja «Jefatura Turno» de la tabla SLOP pasa a la app como el informe diario de SLOP (§7.4), con su captura y su histórico, en la fase 5.
 - **En el SLOP, 0 es un valor:** quiere decir «sin movimiento ese día» y se guarda; la celda vacía es un dato que no hay. Un día con una celda vacía sale «incompleto».
 - **Quién lo llena:** los tableristas que tengan asignado el formato «SLOP», como los demás formatos. La fuente es ROMSS.
+- **Movimientos negativos:** se aceptan, porque son correcciones de ROMSS: en 6 de los 10 del histórico el cuadre del día da 0 solo si se cuentan. Los parámetros de movimientos no tienen mínimo físico; el inventario sigue desde 0. Los 10 del histórico se volvieron a escribir en la captura para quitarles la marca de dudoso.
 - **Grupos de equipos:** ROMSS da un solo valor para «Sep Sur» (SE-3010, SE-3020 y SE-3030 sumados) y para «Topping» (U-150, U-200, U-250, U-2000 y U-2100). Cada grupo es **un punto propio**, «Sep Sur» y «Topping», con los equipos que reúne en su descripción (el código de un punto tiene hasta 30 caracteres): el valor se guarda tal como lo da ROMSS, sin asociarlo a uno de los equipos ni repartirlo entre ellos, porque ROMSS no dice cuánto es de cada uno. Los puntos SE-3010, SE-3020 y SE-3030 siguen siendo los de los análisis de BIOTA. Sep Norte y Sep Balance son un solo separador cada uno y usan los puntos SE-3050 y SE-3060 que ya existen.
 
 1. ~~**Tableristas**~~: decidido el 2026-10-20.
@@ -547,7 +550,7 @@ Cada fase se entrega funcionando y con pruebas. Prioridad de las pruebas:
 10. **Nombre** de la app.
 11. **Reglas del análisis semanal (ICAV):** se definen al llegar a esa fase. Las gráficas ya están (§7.3); falta cómo se califica la semana.
 12. ~~**Grupos de equipos en el SLOP**~~: decidido el 2026-11-18 (un punto propio para cada grupo, §7.4).
-13. **Movimientos negativos del SLOP:** el histórico de ROMSS tiene 10 (§16). Con el rango físico desde 0 entran como dudosos y la captura no acepta negativos. Si son correcciones válidas de ROMSS, basta quitar el mínimo físico de los parámetros del SLOP en el admin y que el administrador vuelva a escribir esos 10 valores en la captura, lo que les quita la marca de dudoso.
+13. ~~**Movimientos negativos del SLOP**~~: decidido el 2026-11-18 (se aceptan, §7.4).
 
 ## 16. Archivos de referencia
 
@@ -580,7 +583,7 @@ Justifican las validaciones de §6 y sirven de casos de prueba para la importaci
 
 ### Hallazgos de la hoja «Jefatura Turno» (2026-11-18)
 
-- «Entrada Datos» está limpia: 1.051 días seguidos (del 2024-01-01 al 2026-11-16), sin celdas vacías ni fechas repetidas. Tiene 10 movimientos negativos, que se importan como dudosos (§7.4): combustóleo el 2026-07-19 (−7,89), recibido de UOP I del 19 al 22 de agosto de 2025 (de −0,29 a −0,06), drenado de Sep Norte el 2025-04-20, el 2025-10-27 y el 2025-11-18 (−202,38, −109,79 y −232,39) y recuperado del tratamiento de lodos el 23 y el 24 de junio de 2025 (−17,06 y −0,01). ¿Son correcciones de ROMSS que deberían aceptarse? Lo decide una persona (§15, pendiente 13). Por el de combustóleo, la producción del año de la app no incluye el 2026-07-19 y no coincide del todo con la de la hoja.
+- «Entrada Datos» está limpia: 1.051 días seguidos (del 2024-01-01 al 2026-11-16), sin celdas vacías ni fechas repetidas. Tiene 10 movimientos negativos, que se importan como dudosos (§7.4): combustóleo el 2026-07-19 (−7,89), recibido de UOP I del 19 al 22 de agosto de 2025 (de −0,29 a −0,06), drenado de Sep Norte el 2025-04-20, el 2025-10-27 y el 2025-11-18 (−202,38, −109,79 y −232,39) y recuperado del tratamiento de lodos el 23 y el 24 de junio de 2025 (−17,06 y −0,01). En 6 de ellos (los tres drenados de Sep Norte, el combustóleo y el −0,01 del tratamiento de lodos) el cuadre del día da 0 solo si se cuenta el negativo: son correcciones de ROMSS, no errores. El 2026-11-18 se aceptaron (§15): se quitó el mínimo físico de los movimientos y el administrador volvió a escribir los 10 valores en la captura, lo que les quitó la marca de dudoso.
 
 Sus cifras salen de `BUSCARV` por número de columna sobre las tablas dinámicas, y algunas leen la columna equivocada. La app calcula cada cifra desde las mediciones (§7.4), así que no los hereda:
 - El promedio diario del mes de lo entregado a combustóleo (G13) lee la columna de «recuperado colectores» de «Promedio Mes»: muestra el mismo valor que G26 (411,45 en noviembre de 2026). El del año (I13) sí lee la columna correcta.

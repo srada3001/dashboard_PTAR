@@ -8,8 +8,9 @@ here, by point and parameter code:
   sludge − everything delivered). It must be 0; when it is not, a ROMSS movement is wrong.
 In the SLOP, 0 is a value: no movement that day. An empty cell is a value that does not exist, so a
 total that needs it is "incomplete" that day, never computed as 0. Month and year means and totals
-only use the days that have the value, and say how many are missing. Suspect values (outside the
-physical range: negative movements of the history) are left out, as everywhere.
+only use the days that have the value, and say how many are missing. Movements may be negative:
+that is how ROMSS records its corrections (decided on 2026-11-18). Suspect values are left out,
+as everywhere.
 """
 
 import datetime
