@@ -202,12 +202,3 @@ class TestPages:
         assert "Preparándose" in page and 'hx-trigger="every 5s"' in page
         assert admin_client.get(reverse("exports_weekly_download", args=[1])).status_code == 404
 
-
-class TestExplorerExport:
-    def test_too_much_at_once_goes_back_with_a_message(self, data, engineer_client, phenols, outlet, monkeypatch):
-        from apps.dashboards import export as explorer_export
-
-        monkeypatch.setattr(explorer_export, "MAX_AT_ONCE", 1)
-        query = {"p1-parameter": phenols.pk, "p1-points": [outlet.pk], "start": "2025-01-01", "end": "2026-10-19"}
-        response = engineer_client.get(reverse("explorer_export"), query, follow=True)
-        assert "archivo semanal" in response.content.decode()

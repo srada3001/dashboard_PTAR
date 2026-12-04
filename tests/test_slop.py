@@ -16,6 +16,7 @@ from apps.dashboards import slop
 from apps.imports.importer import import_workbook
 from apps.measurements.models import Measurement, Origin, TimePrecision, period_start
 
+from .test_dashboards import workbook_rows
 from .test_imports import NOW, write_map, write_workbook
 
 pytestmark = pytest.mark.django_db
@@ -205,13 +206,13 @@ class TestMonthAndYear:
         assert report.detail_rows()[-2][2]  # the 15th does not close
 
     def test_the_month_chart_draws_the_window_and_breaks_on_missing_days(self, november_16):
-        charts = slop.build_report(DAY).charts
-        inventory = charts["month_inventory"]
+        figures = slop.build_report(DAY).figures
+        inventory = figures["month_inventory"].chart
         assert [limit["values"] for limit in inventory["limits"]] == [[25000]]
         assert len(inventory["series"][0]["data"]) == 3
         assert inventory["gap"] == 1.5 * 86400
-        assert charts["origins"]["values"] == [185.15, 0.0, 0.0, 0.0, pytest.approx(93.57)]
-        assert round(sum(charts["origins"]["shares"])) == 100
+        assert figures["origins"].chart["values"] == [185.15, 0.0, 0.0, 0.0, pytest.approx(93.57)]
+        assert round(sum(figures["origins"].chart["shares"])) == 100
 
 
 class TestNumbers:
@@ -243,11 +244,25 @@ class TestPage:
         assert "No cuadra" in page and "-1,80" in page
         assert "fuera de la ventana" in page
 
-    def test_every_chart_is_downloaded_or_copied_as_an_image(self, engineer_client, november_16):
+    def test_every_chart_is_downloaded_or_copied_as_an_image_and_exported_to_excel(self, engineer_client, november_16):
         page = engineer_client.get(reverse("slop_report"), {"dia": DAY.isoformat()}).content.decode()
         assert page.count('<figure class="grafica"') == 5  # the bars of the day and four lines
         assert page.count("data-download>Descargar imagen</button>") == 5
         assert page.count("data-copy hidden>Copiar imagen</button>") == 5
+        assert page.count(">Exportar a Excel</a>") == 5 and ">Exportar informe a Excel</a>" in page  # decided on 2026-12-03
+
+    def test_the_excel_of_the_bars_and_of_the_days_of_the_month(self, engineer_client, november_16):
+        query = {"dia": DAY.isoformat(), "excel": "grafica-slop-origen"}
+        response = engineer_client.get(reverse("slop_report"), query)
+        assert response["Content-Disposition"].endswith('filename="slop_origen_2026-11-16.xlsx"')
+        rows = workbook_rows(response)
+        assert rows[0][0] == "Recuperado de SLOP por origen (bbl) · 2026-11-16"
+        assert rows[2] == (None, "bbl", "% del total")
+        assert rows[3][:2] == ("Sep Sur", 185.15) and rows[7][0] == "Plantas"
+        rows = workbook_rows(engineer_client.get(reverse("slop_report"), {**query, "excel": "grafica-slop-mes-inventario"}))
+        assert rows[2] == ("Fecha", "Inventario")  # daily values: no hour
+        assert [row[0].day for row in rows[3:19]] == list(range(1, 17))  # every day of the month up to the 16th
+        assert rows[-1][0] == "Ventana del inventario: 25.000 bbl"
 
     def test_missing_variables_are_announced(self, engineer_client, november_16):
         variable = Variable.objects.get(parameter__code="Lodos entregados", point__code="SE-3060")

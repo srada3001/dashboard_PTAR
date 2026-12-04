@@ -26,3 +26,12 @@ def amount(value, decimals=2):
 def taken(sample):
     """When a sample was taken: '2026-10-07 16:00', '2026-10-07 a. m.' or '2026-10-07'."""
     return format_taken_at(sample.taken_at, sample.precision)
+
+
+@register.simple_tag(takes_context=True)
+def excel_url(context, figure):
+    """The page itself, with what it shows, asked for the Excel workbook of one of its charts
+    (views.chart_excel)."""
+    query = context["request"].GET.copy()
+    query["excel"] = figure.id
+    return f"?{query.urlencode()}"

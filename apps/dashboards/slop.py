@@ -20,14 +20,12 @@ from dataclasses import dataclass, field
 
 from django.utils import timezone
 from openpyxl import Workbook
-from openpyxl.cell import WriteOnlyCell
-from openpyxl.styles import Font
 
 from apps.catalog.models import Limit, Variable
 from apps.measurements.models import Measurement
 
-from .charts import epoch, point_color
-from .export import date_cell, header
+from .charts import Figure, epoch, point_color
+from .export import bold, date_cell, header
 from .stats import LimitBook, Period, day_span
 
 SOURCE = "ROMSS"
@@ -254,7 +252,7 @@ class Report:
     detail_days: list  # [(day, [value per DETAIL column])]
     detail_summary: list  # [Summary per DETAIL column]
     unbalanced_days: int  # days of the month whose balance does not close
-    charts: dict = field(default_factory=dict)
+    figures: dict = field(default_factory=dict)  # {name: charts.Figure}
 
     @property
     def inventory_out_of_window(self):
@@ -368,7 +366,7 @@ def build_report(day):
         detail_summary=detail_summary,
         unbalanced_days=sum(1 for value in balances if value is not None and not is_zero(value)),
     )
-    report.charts = build_charts(ledger, day, month_days, limits)
+    report.figures = build_figures(ledger, day, month_days, limits)
     return report
 
 
@@ -435,7 +433,8 @@ def month_means(ledger, compute, year_days):
     return [(start, sum(groups[start]) / len(groups[start]) if groups[start] else None, len(groups[start])) for start in starts]
 
 
-def build_charts(ledger, day, month_days, limits):
+def build_figures(ledger, day, month_days, limits):
+    """The charts of the page, by name, with the titles and file names of what their buttons download."""
     first, last = month_days[0], month_days[-1]
     year_days = days_between(day.replace(month=1, day=1), day)
     daily = lambda compute: [(d, compute(ledger, d), 1) for d in month_days]  # noqa: E731
@@ -443,6 +442,7 @@ def build_charts(ledger, day, month_days, limits):
     month_end = epoch(last) + MARGIN
     year_start = epoch(year_days[0]) - MONTH_MARGIN
     year_end = epoch(day.replace(day=1)) + MONTH_MARGIN
+    on = f"{day:%Y-%m-%d}"
 
     origins = [
         ("Sep Sur", ledger.value(COLLECTORS[0], day)),
@@ -454,39 +454,60 @@ def build_charts(ledger, day, month_days, limits):
     known = [value for _, value in origins if value is not None]
     total = sum(known) if len(known) == len(origins) else None
     return {
-        "month_inventory": line_chart(
-            [("Inventario", COLORS["inventory"], daily(Ledger.inventory))],
-            month_start, month_end, limits=window_limits(limits, first, last), days=True,
+        "month_inventory": Figure(
+            "grafica-slop-mes-inventario",
+            line_chart(
+                [("Inventario", COLORS["inventory"], daily(Ledger.inventory))],
+                month_start, month_end, limits=window_limits(limits, first, last), days=True,
+            ),
+            f"Inventario de SLOP (bbl) · días hasta el {on}", f"slop_inventario_dias_{on}",
         ),
-        "month_flows": line_chart(
-            [
-                ("Producción neta", COLORS["production"], daily(Ledger.production)),
-                ("Total entregado", COLORS["delivered"], daily(Ledger.delivered)),
-            ],
-            month_start, month_end, days=True,
+        "month_flows": Figure(
+            "grafica-slop-mes-flujos",
+            line_chart(
+                [
+                    ("Producción neta", COLORS["production"], daily(Ledger.production)),
+                    ("Total entregado", COLORS["delivered"], daily(Ledger.delivered)),
+                ],
+                month_start, month_end, days=True,
+            ),
+            f"Producción neta y total entregado de SLOP (bbl) · días hasta el {on}", f"slop_produccion_dias_{on}",
         ),
-        "year_inventory": line_chart(
-            [("Inventario", COLORS["inventory"], month_means(ledger, Ledger.inventory, year_days))],
-            year_start, year_end, period=Period.MONTH,
-            limits=window_limits(limits, year_days[0], day),
+        "year_inventory": Figure(
+            "grafica-slop-ano-inventario",
+            line_chart(
+                [("Inventario", COLORS["inventory"], month_means(ledger, Ledger.inventory, year_days))],
+                year_start, year_end, period=Period.MONTH,
+                limits=window_limits(limits, year_days[0], day),
+            ),
+            f"Inventario de SLOP (bbl), promedio de cada mes · hasta el {on}", f"slop_inventario_meses_{on}",
         ),
-        "year_flows": line_chart(
-            [
-                ("Producción neta", COLORS["production"], month_means(ledger, Ledger.production, year_days)),
-                ("Total entregado", COLORS["delivered"], month_means(ledger, Ledger.delivered, year_days)),
-            ],
-            year_start, year_end, period=Period.MONTH,
+        "year_flows": Figure(
+            "grafica-slop-ano-flujos",
+            line_chart(
+                [
+                    ("Producción neta", COLORS["production"], month_means(ledger, Ledger.production, year_days)),
+                    ("Total entregado", COLORS["delivered"], month_means(ledger, Ledger.delivered, year_days)),
+                ],
+                year_start, year_end, period=Period.MONTH,
+            ),
+            f"Producción neta y total entregado de SLOP (bbl), promedio de cada mes · hasta el {on}",
+            f"slop_produccion_meses_{on}",
         ),
-        "origins": {
-            "bars": True,
-            "unit": "bbl",
-            "decimals": 2,
-            "color": COLORS["recovered"],
-            "categories": [name for name, _ in origins],
-            "values": [value for _, value in origins],
-            # A share of the day's total only when every origin has its value (and the total is not 0).
-            "shares": [100 * value / total if total and value is not None else None for _, value in origins],
-        },
+        "origins": Figure(
+            "grafica-slop-origen",
+            {
+                "bars": True,
+                "unit": "bbl",
+                "decimals": 2,
+                "color": COLORS["recovered"],
+                "categories": [name for name, _ in origins],
+                "values": [value for _, value in origins],
+                # A share of the day's total only when every origin has its value (and the total is not 0).
+                "shares": [100 * value / total if total and value is not None else None for _, value in origins],
+            },
+            f"Recuperado de SLOP por origen (bbl) · {on}", f"slop_origen_{on}",
+        ),
     }
 
 
@@ -501,12 +522,6 @@ def amount(value, decimals=2):
         value = 0.0  # -2.5e-12 is "0,00", not "-0,00"
     text = f"{value:,.{decimals}f}"
     return text.replace(",", " ").replace(".", ",").replace(" ", ".")
-
-
-def bold(sheet, value):
-    cell = WriteOnlyCell(sheet, value=value)
-    cell.font = Font(bold=True)
-    return cell
 
 
 def workbook(report):

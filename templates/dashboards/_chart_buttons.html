@@ -1,0 +1,12 @@
+{% comment %}
+The buttons of every chart of the dashboard (docs/REQUISITOS.md §7.1): static/js/charts.js draws the
+chart as a PNG under the figure's title, to download it or copy it to the clipboard («Copiar imagen»
+is shown only where the browser can copy images), and «Exportar a Excel» asks the page for the data
+of that chart alone (views.chart_excel). Context: figure (a charts.Figure).
+{% endcomment %}
+{% load dashboards %}
+<div class="grafica__botones" data-image="{{ figure.name }}.png" data-image-title="{{ figure.title }}">
+  <button type="button" class="boton boton--secundario boton--grafica" data-copy hidden>Copiar imagen</button>
+  <button type="button" class="boton boton--secundario boton--grafica" data-download>Descargar imagen</button>
+  <a class="boton boton--secundario boton--grafica" href="{% excel_url figure %}">Exportar a Excel</a>
+</div>

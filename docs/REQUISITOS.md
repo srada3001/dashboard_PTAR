@@ -228,6 +228,10 @@ Gráficas con ECharts, como el dashboard U044.
 - En todas las gráficas se pueden ocultar puntos y fuentes. El eje es siempre lineal: no hay escala logarítmica (decidido el 2026-10-21).
 - **Todas las gráficas se descargan como imagen** (PNG), para pegarlas en un informe (decidido el 2026-10-26): con título, unidad, fechas y leyenda, y solo lo que se está viendo (sin los puntos, fuentes o parámetros ocultos; en el explorador, con el acercamiento).
 - **Todas las gráficas se copian como imagen** (decidido el 2026-12-02): «Copiar imagen», al lado de «Descargar imagen», pone en el portapapeles la misma imagen que se descarga, para pegarla directamente en el informe. El botón solo aparece si el navegador permite copiar imágenes.
+- **Todas las gráficas se exportan a Excel** (decidido el 2026-12-03): «Exportar a Excel», al lado de los dos botones de la imagen, descarga los datos de esa gráfica sola, sin los de las demás, con el mismo título que su imagen.
+  - Una fila por fecha (y hora, cuando la gráfica no es de promedios) y una columna por serie, con los valores que dibuja la gráfica y los decimales de cada parámetro. En las barras, una fila por barra con su valor y su parte del total.
+  - Debajo, lo que la gráfica dice al lado: si son promedios, cuáles valores o promedios llevan «<» o «>» (cuentan como su número, el peor caso) y los límites.
+  - Todas las series de la gráfica, también las ocultas, y todas sus fechas, sin el acercamiento del explorador.
 
 **Dónde se mide hoy cada una:**
 
@@ -253,7 +257,7 @@ Gráficas con ECharts, como el dashboard U044.
   - Los dudosos no entran; la tabla dice cuántos se dejaron fuera en cada serie.
 - Agregación diaria, semanal o mensual para las series largas.
   - Solo cambia lo que dibuja la gráfica. Automática: sin agregar hasta 3 meses, promedios diarios hasta 3 años y semanales para más; se puede elegir otra.
-- Exportar a Excel lo que se está viendo, todos los parámetros en el mismo libro: hoja «Estadística», hoja «Mediciones» (formato largo: fecha, hora, punto, parámetro, fuente, calificador, valor, unidad y quién la registró) y, si la gráfica es de promedios, una hoja con ellos. Sin los dudosos.
+- Cada gráfica se exporta a Excel sola, como todas las del dashboard (§7.1). (Hasta el 2026-12-03, «Exportar a Excel» bajaba toda la consulta en un libro: las hojas «Estadística», «Mediciones» y la de los promedios. Las mediciones con quién las registró siguen en Exportaciones, §10.)
 
 ### 7.3 Gráficas del ICAV
 Las gráficas semanales que hoy se arman con las tablas dinámicas de la hoja «Graficas» de la tabla 2 («GyA», «Fenol», «Solidos»…) y se usan en el informe ICAV (decidido el 2026-10-26).
@@ -268,8 +272,8 @@ Las gráficas semanales que hoy se arman con las tablas dinámicas de la hoja «
 - **Como las gráficas del informe** (decidido el 2026-12-02, con la gráfica de fenoles del informe como referencia):
   - el eje marca cada día con su fecha completa, «18/11/2026»; la etiqueta de cada punto y el título de la imagen usan la misma forma;
   - cada punto lleva escrito su valor a la derecha, como en el informe: el promedio del día con los decimales del parámetro. Cuando los valores de un día quedarían uno encima del otro, se separan lo justo para leerlos, en el mismo orden que sus puntos.
-- **Sin tabla debajo de la gráfica** (decidido el 2026-12-02; hasta entonces había una con los promedios de cada día y cada serie): los valores están escritos en la gráfica y en el Excel.
-- **Descargas:** cada gráfica como imagen (PNG), descargada o copiada, como todas las del dashboard (§7.1), y la semana en Excel, con una hoja por gráfica (días en filas, series en columnas).
+- **Sin tabla debajo de la gráfica** (decidido el 2026-12-02; hasta entonces había una con los promedios de cada día y cada serie): los valores están escritos en la gráfica y en su Excel.
+- **Descargas:** cada gráfica como imagen (PNG), descargada o copiada, y en Excel (los días en filas y las series en columnas), como todas las del dashboard (§7.1). (Hasta el 2026-12-03, «Exportar a Excel» bajaba la semana entera, con una hoja por gráfica.)
 - **Configuración inicial** (la crea la migración `dashboards/0004`; se ajusta en la administración):
 
 | Gráfica | Series |
@@ -322,7 +326,7 @@ Las variables, el formato «SLOP» y la ventana son datos del catálogo (los cre
 - **Meses del año:** los promedios diarios de cada mes (inventario, producción neta y total entregado), con la ventana.
 - **Detalle del mes:** una fila por día con el inventario, la producción neta, el total entregado, lo recibido de cada planta, lo recuperado en cada colector, los drenajes y lodos y el cuadre (marcado cuando no da), con el total y el promedio diario del mes. (La tabla dinámica de la hoja llama «Entregado UOP I» a una columna que en realidad es lo recibido de UOP I.)
 - **Ventana del inventario:** 25.000 bbl. Es un límite de tipo ventana operativa sobre el inventario de SLOP, con vigencia (§5), en el admin, no un número en el código.
-- **Descargas:** cada gráfica como imagen (PNG), como todas las del dashboard (§7.1), y el día en Excel: el cuadro principal y el detalle del mes.
+- **Descargas:** cada gráfica como imagen (PNG) y en Excel, como todas las del dashboard (§7.1), y el informe del día en Excel, con «Exportar informe a Excel»: el cuadro principal y el detalle del mes, que no son una gráfica.
 
 ## 8. Límites y cumplimiento
 
@@ -541,6 +545,10 @@ Cada fase se entrega funcionando y con pruebas. Prioridad de las pruebas:
 - **Gráficas del ICAV como las del informe:** las fechas como «18/11/2026» (en el eje, en la etiqueta de cada punto y en el título de la imagen) y el valor escrito sobre cada punto. Las demás gráficas del dashboard siguen como estaban.
 - **Sin tabla debajo de las gráficas del ICAV:** los valores están en la gráfica y en el Excel de la semana.
 - **Copiar imagen:** todas las gráficas del dashboard tienen, al lado de «Descargar imagen», un botón que copia esa misma imagen al portapapeles.
+
+### Decidido el 2026-12-03 (Excel de cada gráfica, §7)
+- **«Exportar a Excel» en cada gráfica:** todas las gráficas del dashboard tienen, al lado de los botones de la imagen, uno que descarga en Excel los datos de esa gráfica sola (§7.1).
+- **Sin «Exportar a Excel» de toda la página** en el ICAV y en el explorador: lo reemplaza el de cada gráfica. En el SLOP se queda el del informe del día, que se llama «Exportar informe a Excel», porque su cuadro y su detalle no son una gráfica.
 
 1. ~~**Tableristas**~~: decidido el 2026-10-20.
 2. ~~**Capturista**~~: decidido el 2026-10-20.

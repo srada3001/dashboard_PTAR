@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from apps.catalog.models import Limit, Parameter, SamplingPoint, Source, Variable
 
-from .charts import chart_data, image, point_color, source_shapes
+from .charts import Figure, chart_data, figure, point_color, source_shapes
 from .models import MAX_POINTS
 from .stats import Description, Exceedance, LimitBook, Period, count_suspect, describe, load_samples
 
@@ -211,8 +211,7 @@ class UnitChart:
     unit: str
     parameters: list
     results: list
-    chart: dict
-    image: tuple  # (file name, title) of the chart downloaded as a PNG
+    figure: Figure
 
     @property
     def several(self):
@@ -221,18 +220,11 @@ class UnitChart:
 
 @dataclass
 class Exploration:
-    parameters: list
     first_day: datetime.date
     last_day: datetime.date
-    variables: list
-    samples: dict  # {variable id: [Sample]}
     charts: list  # [UnitChart], one per unit
     period: str | None
     automatic: bool
-
-    @property
-    def results(self):
-        return [result for chart in self.charts for result in chart.results]
 
     @property
     def period_name(self):
@@ -267,7 +259,7 @@ def explore(form):
         members.append(parameter)
         chart_points.update(point.pk for point in points)
     charts = []
-    for unit, (members, chart_points) in units.items():
+    for n, (unit, (members, chart_points)) in enumerate(units.items(), start=1):
         # The points of all its parameters, in the plant's order: the color of each.
         points = list(SamplingPoint.objects.filter(pk__in=chart_points))
         colors = {point.pk: point_color(index) for index, point in enumerate(points)}
@@ -287,15 +279,7 @@ def explore(form):
         chart = chart_data(members, points, series, samples, books, first_day, last_day, period)
         label = members[0].name if len(members) == 1 else ", ".join(parameter.code for parameter in members)
         charts.append(UnitChart(
-            unit=unit, parameters=members, results=results, chart=chart, image=image(label, unit, first_day, last_day),
+            unit=unit, parameters=members, results=results,
+            figure=figure(f"grafica-explorador-{n}", chart, label, first_day, last_day),
         ))
-    return Exploration(
-        parameters=parameters,
-        first_day=first_day,
-        last_day=last_day,
-        variables=variables,
-        samples=samples,
-        charts=charts,
-        period=period,
-        automatic=automatic,
-    )
+    return Exploration(first_day=first_day, last_day=last_day, charts=charts, period=period, automatic=automatic)

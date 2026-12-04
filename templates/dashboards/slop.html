@@ -41,7 +41,7 @@
         {% endif %}
       {% endwith %}
     </p>
-    <a class="boton boton--secundario" href="{% url 'slop_export' %}?dia={{ day|date:'Y-m-d' }}">Exportar a Excel</a>
+    <a class="boton boton--secundario" href="{% url 'slop_export' %}?dia={{ day|date:'Y-m-d' }}">Exportar informe a Excel</a>
   </header>
   {% if report.missing_today and report.missing_today|length < 24 %}
     <p class="ayuda panel__pie">
@@ -127,7 +127,7 @@
       <h3 id="slop-origen">Recuperado del día por origen</h3>
       <p class="ayuda">bbl · {{ day|date:"Y-m-d" }} · los colectores y lo recibido de las plantas</p>
     </header>
-    {% include "dashboards/_bar_chart.html" with chart=report.charts.origins chart_id="grafica-slop-origen" title="lo recuperado por origen" image="slop_origen_"|add:report.day.isoformat|add:".png" image_title="Recuperado de SLOP por origen (bbl) · "|add:report.day.isoformat %}
+    {% include "dashboards/_bar_chart.html" with figure=report.figures.origins title="lo recuperado por origen" %}
   </section>
 </div>
 
@@ -137,8 +137,8 @@
     <p class="ayuda">bbl · del {{ report.detail_days.0.0|date:"Y-m-d" }} al {{ day|date:"Y-m-d" }} · un día sin datos deja un hueco</p>
   </header>
   <div class="rejilla-paneles">
-    {% include "dashboards/_chart.html" with chart=report.charts.month_inventory chart_id="grafica-slop-mes-inventario" title="Inventario de SLOP" image="slop_inventario_dias_"|add:report.day.isoformat|add:".png" image_title="Inventario de SLOP (bbl) · días hasta el "|add:report.day.isoformat %}
-    {% include "dashboards/_chart.html" with chart=report.charts.month_flows chart_id="grafica-slop-mes-flujos" title="Producción neta y total entregado" image="slop_produccion_dias_"|add:report.day.isoformat|add:".png" image_title="Producción neta y total entregado de SLOP (bbl) · días hasta el "|add:report.day.isoformat %}
+    {% include "dashboards/_chart.html" with figure=report.figures.month_inventory title="Inventario de SLOP" %}
+    {% include "dashboards/_chart.html" with figure=report.figures.month_flows title="Producción neta y total entregado" %}
   </div>
 </section>
 
@@ -148,8 +148,8 @@
     <p class="ayuda">bbl · el promedio diario de cada mes, hasta el {{ day|date:"Y-m-d" }}</p>
   </header>
   <div class="rejilla-paneles">
-    {% include "dashboards/_chart.html" with chart=report.charts.year_inventory chart_id="grafica-slop-ano-inventario" title="Inventario de SLOP" image="slop_inventario_meses_"|add:report.day.isoformat|add:".png" image_title="Inventario de SLOP (bbl), promedio de cada mes · hasta el "|add:report.day.isoformat %}
-    {% include "dashboards/_chart.html" with chart=report.charts.year_flows chart_id="grafica-slop-ano-flujos" title="Producción neta y total entregado" image="slop_produccion_meses_"|add:report.day.isoformat|add:".png" image_title="Producción neta y total entregado de SLOP (bbl), promedio de cada mes · hasta el "|add:report.day.isoformat %}
+    {% include "dashboards/_chart.html" with figure=report.figures.year_inventory title="Inventario de SLOP" %}
+    {% include "dashboards/_chart.html" with figure=report.figures.year_flows title="Producción neta y total entregado" %}
   </div>
 </section>
 

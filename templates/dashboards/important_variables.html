@@ -36,8 +36,8 @@
     </header>
 
     {% if card.rows %}
-      {% if card.chart.series %}
-        {% include "dashboards/_chart.html" with chart=card.chart chart_id=card.chart_id title=card.item.title image=card.image.0 image_title=card.image.1 %}
+      {% if card.figure.chart.series %}
+        {% include "dashboards/_chart.html" with figure=card.figure title=card.item.title %}
       {% else %}
         <p class="sin-datos">Sin datos en la gráfica.</p>
       {% endif %}

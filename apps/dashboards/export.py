@@ -1,127 +1,125 @@
-"""The explorer's Excel export: what is being viewed (docs/REQUISITOS.md §7.2).
+"""The Excel workbook of one chart (docs/REQUISITOS.md §7.1): «Exportar a Excel», beside the image
+buttons of every chart of the dashboard, downloads the data of that chart alone, as charts.js draws
+them (charts.Figure), under the title of its image.
 
-- «Mediciones»: one row per measurement, in long format, with who registered it (§10);
-- «Estadística»: the table of the page;
-- the chart's means, when it shows daily, weekly or monthly means.
-Suspect values are left out, as in the page; the statistics sheet says how many.
+- Lines: one row per date (and hour, when the values have one), one column per series, each shown
+  with its parameter's decimals; a chart with a label per day lists every day, also those without
+  data. A value with «<» or «>» is its number, as it is drawn.
+- Bars: one row per bar, with its value and its share of the total.
+Under the table, what the chart says beside it: whether they are means, the values or means with
+«<» or «>», and the limits.
 """
 
+import datetime
 import io
-import re
 
-from django.utils import timezone
 from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Font
+from openpyxl.utils import get_column_letter
 
-from apps.measurements.models import Measurement, TimePrecision
+from apps.measurements.values import format_number
 
-from .stats import aggregate, day_span
-
-# What can be downloaded at once: Firebase cuts requests longer than 60 seconds.
-MAX_AT_ONCE = 100_000
-
-HOURS = {TimePrecision.AM: "a. m.", TimePrecision.PM: "p. m.", TimePrecision.DAY: ""}
-
-
-def header(sheet, *titles):
-    cells = []
-    for title in titles:
-        cell = WriteOnlyCell(sheet, value=title)
-        cell.font = Font(bold=True)
-        cells.append(cell)
-    sheet.append(cells)
+DAY = 86400  # seconds
+DATE = "yyyy-mm-dd"
+# A chart of means: the title of its first column, the format of its dates and the note under it.
+PERIODS = {
+    "day": ("Día", DATE, "Promedios diarios."),
+    "week": ("Semana del", DATE, "Promedios semanales."),
+    "month": ("Mes", "yyyy-mm", "Promedios mensuales."),
+}
+HOURS = {"a": "a. m.", "p": "p. m.", "d": ""}  # values known by their half of the day, or only by their day
 
 
-def date_cell(sheet, day):
-    cell = WriteOnlyCell(sheet, value=day)
-    cell.number_format = "yyyy-mm-dd"
+def bold(sheet, value):
+    cell = WriteOnlyCell(sheet, value=value)
+    cell.font = Font(bold=True)
     return cell
 
 
-def measurements_sheet(book, exploration):
-    sheet = book.create_sheet("Mediciones")
-    sheet.column_dimensions["A"].width = 12
-    sheet.column_dimensions["C"].width = 20
-    sheet.column_dimensions["I"].width = 28
-    header(sheet, "Fecha", "Hora", "Punto", "Parámetro", "Fuente", "Calificador", "Valor", "Unidad", "Registrada por")
-    start, end = day_span(exploration.first_day, exploration.last_day)
-    rows = (
-        Measurement.objects.filter(variable__in=exploration.variables, suspect=False, taken_at__gte=start, taken_at__lt=end)
-        .order_by("taken_at", "variable__point__area__order", "variable__point__order", "variable__point__code", "variable__source__code")
-        .values_list(
-            "taken_at", "time_precision", "variable__point__code", "variable__parameter__code", "variable__source__code",
-            "qualifier", "value", "variable__parameter__unit", "created_by__full_name",
-        )
-    )
-    for taken_at, precision, point, parameter, source, qualifier, value, unit, person in rows.iterator(chunk_size=5000):
-        local = timezone.localtime(taken_at)
-        hour = f"{local:%H:%M}" if precision == TimePrecision.HOUR else HOURS[precision]
-        sheet.append([date_cell(sheet, local.date()), hour, point, parameter, source, qualifier, value, unit, person])
+def header(sheet, *titles):
+    sheet.append([bold(sheet, title) for title in titles])
 
 
-def statistics_sheet(book, exploration):
-    sheet = book.create_sheet("Estadística")
-    sheet.column_dimensions["A"].width = 20
-    sheet.column_dimensions["C"].width = 30
-    sheet.append(["; ".join(f"{p.name} ({p.unit})" if p.unit else p.name for p in exploration.parameters)])
-    sheet.append(["Desde", date_cell(sheet, exploration.first_day), "Hasta", date_cell(sheet, exploration.last_day)])
-    sheet.append([])
-    header(
-        sheet, "Parámetro", "Unidad", "Serie", "Muestras", "Promedio", "Mediana", "Mínimo", "Máximo", "Desviación estándar", "P10", "P90",
-        "Con límite vigente", "Fuera de límite", "% fuera de límite", "Dudosos (excluidos)",
-    )
-    for result in exploration.results:
-        d, e, variable = result.description, result.exceedance, result.variable
-        sheet.append([
-            variable.parameter.code, variable.parameter.unit, f"{variable.point} · {variable.source}", d.n, d.mean, d.median, d.minimum, d.maximum, d.std,
-            d.p10, d.p90, e.checked, e.out, e.percent, result.suspect,
-        ])
-    sheet.append([])
-    for note in (
-        "Los valores con «<» o «>» cuentan como su número (el peor caso): «<0,1» como 0,1.",
-        "Los valores dudosos (fuera del rango físico, sin revisar) no entran en la estadística.",
-        "Desviación estándar muestral (DESVEST.M) y percentiles con interpolación (PERCENTIL.INC).",
-        "Cada muestra se compara con los límites vigentes en su fecha; sin límite vigente no se cuenta.",
-    ):
-        sheet.append([note])
+def formatted(sheet, value, number_format):
+    """A cell shown with a number format; a missing value stays an empty cell."""
+    if value is None or number_format is None:
+        return value
+    cell = WriteOnlyCell(sheet, value=value)
+    cell.number_format = number_format
+    return cell
 
 
-def means_sheet(book, exploration):
-    sheet = book.create_sheet(exploration.period_name.capitalize()[:31])
-    sheet.column_dimensions["A"].width = 20
-    sheet.column_dimensions["B"].width = 30
-    header(sheet, "Parámetro", "Serie", "Desde", "Promedio", "Muestras", "Con calificador")
-    for variable in exploration.variables:
-        for bucket in aggregate(exploration.samples.get(variable.pk, []), exploration.period):
-            sheet.append([
-                variable.parameter.code, f"{variable.point} · {variable.source}", date_cell(sheet, bucket.start),
-                bucket.mean, bucket.n, bucket.qualified,
-            ])
+def date_cell(sheet, day):
+    return formatted(sheet, day, DATE)
 
 
-def measurement_count(variables, first_day, last_day):
-    """How many measurements an export of the explorer would hold."""
-    start, end = day_span(first_day, last_day)
-    return Measurement.objects.filter(variable__in=variables, suspect=False, taken_at__gte=start, taken_at__lt=end).count()
+def decimals(n):
+    """'0.00': a number with n decimals, as the chart writes it."""
+    return f"0.{'0' * n}" if n else "0"
 
 
-def workbook(exploration):
+def moment(t):
+    """Bogotá's wall clock at a time of a chart (charts.epoch reads it as UTC)."""
+    return datetime.datetime.fromtimestamp(t, datetime.UTC)
+
+
+def lines(chart):
+    """A chart of lines (charts.chart_data, slop.line_chart): (column titles, their formats, rows, notes)."""
+    period, series = chart["period"], chart["series"]
+    first, date_format, note = PERIODS.get(period, ("Fecha", DATE, None))
+    # An hour column when some value has one: not for means, nor for values known only by their day.
+    hours = not period and any(row[3] != "d" for s in series for row in s["data"])
+    values, marked = {}, []  # {(time, hour): [the value of each series]}; what has «<» or «>»
+    if chart.get("days"):  # a label per day (the ICAV, the SLOP's month): every day, also without data
+        for t in range(-(-chart["start"] // DAY) * DAY, chart["end"] + 1, DAY):
+            values[(t, "")] = [None] * len(series)
+    for column, s in enumerate(series):
+        # Means: [time, mean, count, how many with «<» or «>»]; values: [time, value, qualifier, precision].
+        for t, value, third, fourth in s["data"]:
+            local = moment(t)
+            hour = (f"{local:%H:%M}" if fourth == "h" else HOURS[fourth]) if hours else ""
+            values.setdefault((t, hour), [None] * len(series))[column] = value
+            when = f"{local:%Y-%m}" if period == "month" else f"{local:%Y-%m-%d} {hour}".rstrip()
+            if period and fourth:
+                marked.append(f"{s['name']}, {when}")
+            elif not period and third:
+                marked.append(f"{s['name']}, {when} ({third}{format_number(value)})")
+    titles = [first, *(["Hora"] if hours else []), *(s["name"] for s in series)]
+    formats = [date_format, *([None] if hours else []), *(decimals(s["decimals"]) for s in series)]
+    rows = [[moment(t).date(), *([hour] if hours else []), *row] for (t, hour), row in sorted(values.items())]
+    notes = [note] if note else []
+    if marked:
+        what = "Promedios que incluyen valores" if period else "Valores"
+        notes.append(f"{what} con «<» o «>», que cuentan como su número (el peor caso): {'; '.join(marked)}.")
+    notes.extend(dict.fromkeys(limit["text"] for limit in chart["limits"]))  # each one once
+    return titles, formats, rows, notes
+
+
+def bars(chart):
+    """Bars (slop.build_figures): one row per bar, with its value and its share of the total."""
+    rows = [list(row) for row in zip(chart["categories"], chart["values"], chart["shares"])]
+    return [None, chart["unit"], "% del total"], [None, decimals(chart["decimals"]), "0"], rows, []
+
+
+def workbook(figure):
+    """The data of a chart (a charts.Figure), as an Excel workbook of one sheet."""
+    titles, formats, rows, notes = (bars if figure.chart.get("bars") else lines)(figure.chart)
     book = Workbook(write_only=True)
-    statistics_sheet(book, exploration)
-    measurements_sheet(book, exploration)
-    if exploration.period:
-        means_sheet(book, exploration)
+    sheet = book.create_sheet("Datos")
+    # Before the first row: a write-only sheet writes the widths of its columns there.
+    for column, title in enumerate(titles, start=1):
+        sheet.column_dimensions[get_column_letter(column)].width = min(max(len(title or ""), 10) + 2, 40)
+    header(sheet, figure.title)
+    sheet.append([])
+    header(sheet, *titles)
+    for row in rows:
+        sheet.append([formatted(sheet, value, number_format) for value, number_format in zip(row, formats)])
+    if notes:
+        sheet.append([])
+    for note in notes:
+        sheet.append([note])
     content = io.BytesIO()
     book.save(content)
     content.seek(0)
     return content
-
-
-def filename(exploration):
-    """'explorador_Fenoles_…' for a parameter, 'explorador_3_parametros_…' for several."""
-    if len(exploration.parameters) > 1:
-        code = f"{len(exploration.parameters)}_parametros"
-    else:
-        code = re.sub(r"[^\w.-]+", "_", exploration.parameters[0].code).strip("_") or "parametro"
-    return f"explorador_{code}_{exploration.first_day:%Y-%m-%d}_{exploration.last_day:%Y-%m-%d}.xlsx"

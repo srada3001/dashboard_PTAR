@@ -33,12 +33,11 @@
 
 {% if exploration %}
   <section class="tarjeta panel resumen">
-    <header class="panel__encabezado panel__encabezado--acciones">
+    <header class="panel__encabezado">
       <p class="ayuda">
         Del {{ exploration.first_day|date:"Y-m-d" }} al {{ exploration.last_day|date:"Y-m-d" }} ·
         {{ exploration.charts|length }} gráfica{{ exploration.charts|length|pluralize }} con {{ exploration.period_name }}{% if exploration.automatic %} (automático){% endif %}
       </p>
-      <a class="boton boton--secundario" href="{% url 'explorer_export' %}?{{ query }}">Exportar a Excel</a>
     </header>
   </section>
 
@@ -57,8 +56,8 @@
       {% endif %}
     </header>
 
-    {% if unit_chart.chart.series %}
-      {% include "dashboards/_chart.html" with chart=unit_chart.chart chart_id="grafica-explorador-"|add:n title=unit_chart.parameters.0.name zoom=True group="explorador" image=unit_chart.image.0 image_title=unit_chart.image.1 %}
+    {% if unit_chart.figure.chart.series %}
+      {% include "dashboards/_chart.html" with figure=unit_chart.figure title=unit_chart.parameters.0.name zoom=True group="explorador" %}
     {% else %}
       <p class="sin-datos">Sin datos en esas fechas.</p>
     {% endif %}

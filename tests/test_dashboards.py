@@ -67,6 +67,14 @@ def page(client, **params):
     return client.get(reverse("important_variables"), params).content.decode()
 
 
+def workbook_rows(response):
+    """The rows of the Excel workbook of a chart («Exportar a Excel»): its only sheet."""
+    assert response.status_code == 200
+    book = load_workbook(io.BytesIO(b"".join(response.streaming_content)))
+    assert book.sheetnames == ["Datos"]
+    return list(book["Datos"].iter_rows(values_only=True))
+
+
 class TestDescriptiveStatistics:
     def test_like_excel(self):
         d = describe([sample(v) for v in (1, 2, 3, 4, 10)])
@@ -184,6 +192,31 @@ class TestImportantVariables:
         assert 'data-image-title="Fenoles (mg/L) · del 2026-10-13 al 2026-10-19"' in html
         # Beside it, a button copies the same image (charts.js shows it where the browser can copy images).
         assert "data-copy hidden>Copiar imagen</button>" in html and "data-download>Descargar imagen</button>" in html
+
+    def test_the_chart_exports_its_data_to_excel(self, admin_user, admin_client, phenols_card, phenols_biota, outlet, phenols):
+        """Decided on 2026-12-03: the page itself, with what it shows, asked for that chart alone."""
+        Limit.objects.create(point=outlet, parameter=phenols, kind=Limit.Kind.DISCHARGE, max_value=0.2)
+        measure(phenols_biota, admin_user, at(DAY, 7), 0.1, qualifier="<")
+        measure(phenols_biota, admin_user, at(DAY), 0.3, precision=TimePrecision.AM)
+        measure(phenols_biota, admin_user, at(DAY, 9), 73, suspect=True)
+        query = {"end": DAY.isoformat(), "days": 7}
+        html = page(admin_client, **query)
+        chart = f"grafica-{phenols_card.pk}"
+        assert f'href="?end=2026-10-19&amp;days=7&amp;excel={chart}">Exportar a Excel</a>' in html
+        response = admin_client.get(reverse("important_variables"), {**query, "excel": chart})
+        assert response["Content-Disposition"] == 'attachment; filename="fenoles_2026-10-13_2026-10-19.xlsx"'
+        rows = workbook_rows(response)
+        assert rows[0][0] == "Fenoles (mg/L) · del 2026-10-13 al 2026-10-19"  # the title of its image
+        assert rows[2] == ("Fecha", "Hora", "BA-4010 · BIOTA")
+        # As the chart draws them: "<0,1" as 0.1, and without the suspect value.
+        assert [(row[0].date(), row[1], row[2]) for row in rows[3:5]] == [(DAY, "a. m.", 0.3), (DAY, "07:00", 0.1)]
+        assert [row[0] for row in rows[6:]] == [
+            "Valores con «<» o «>», que cuentan como su número (el peor caso): BA-4010 · BIOTA, 2026-10-19 07:00 (<0,1).",
+            "BA-4010 · Límite de vertimiento: ≤ 0,2 mg/L",
+        ]
+
+    def test_a_chart_that_is_not_on_the_page_is_not_found(self, admin_client, phenols_card):
+        assert admin_client.get(reverse("important_variables"), {"excel": "grafica-0"}).status_code == 404
 
     def test_no_data_in_the_week_is_never_compliance(self, admin_user, admin_client, phenols_card, phenols_biota, outlet, phenols):
         Limit.objects.create(point=outlet, parameter=phenols, kind=Limit.Kind.DISCHARGE, max_value=0.2)
@@ -367,21 +400,6 @@ class TestExplorer:
         html = engineer_client.get(reverse("explorer"), query).content.decode()
         assert "gráfica con promedios diarios (automático)" in html
 
-    def test_export(self, admin_user, engineer_client, phenols_biota, phenols, outlet):
-        measure(phenols_biota, admin_user, at(DAY, 7), 0.1, qualifier="<")
-        measure(phenols_biota, admin_user, at(DAY), 0.3, precision=TimePrecision.AM)
-        measure(phenols_biota, admin_user, at(DAY, 9), 73, suspect=True)
-        response = engineer_client.get(reverse("explorer_export"), self.query(phenols, [outlet], start=DAY, end=DAY))
-        assert response.status_code == 200
-        assert response["Content-Disposition"] == 'attachment; filename="explorador_Fenoles_2026-10-19_2026-10-19.xlsx"'
-        book = load_workbook(io.BytesIO(b"".join(response.streaming_content)), read_only=True)
-        rows = list(book["Mediciones"].iter_rows(values_only=True))
-        assert rows[0][:7] == ("Fecha", "Hora", "Punto", "Parámetro", "Fuente", "Calificador", "Valor")
-        assert [(r[1], r[5], r[6]) for r in rows[1:]] == [("a. m.", None, 0.3), ("07:00", "<", 0.1)]
-        stats = list(book["Estadística"].iter_rows(values_only=True))
-        assert stats[4][:5] == ("Fenoles", "mg/L", "BA-4010 · BIOTA", 2, pytest.approx(0.2))
-        assert stats[4][-1] == 1  # the suspect value, left out
-
     def test_a_parameter_is_required(self, engineer_client, phenols_biota):
         html = engineer_client.get(reverse("explorer"), {"start": DAY, "end": DAY}).content.decode()
         assert "Elige un parámetro." in html
@@ -395,10 +413,10 @@ class TestExplorer:
         response = engineer_client.get(reverse("explorer"), self.query([cod, phenols, ph], [outlet], start=DAY, end=DAY))
         charts = response.context["exploration"].charts
         assert [(c.unit, [p.code for p in c.parameters]) for c in charts] == [("mg/L", ["DQO", "Fenoles"]), ("", ["pH"])]
-        shared = charts[0].chart
+        shared = charts[0].figure.chart
         assert [s["name"] for s in shared["series"]] == ["DQO · BA-4010 · BIOTA", "Fenoles · BA-4010 · BIOTA"]
         assert [p["dash"] for p in shared["parameters"]] == [[], [2, 3]]  # each parameter, its own line
-        assert [s["name"] for s in charts[1].chart["series"]] == ["BA-4010 · BIOTA"]  # alone: as before
+        assert [s["name"] for s in charts[1].figure.chart["series"]] == ["BA-4010 · BIOTA"]  # alone: as before
         html = response.content.decode()
         assert 'data-parameter="1"' in html and 'data-group="explorador"' in html
         assert "DQO · BA-4010" in html  # the shared chart's table names the parameter
@@ -410,7 +428,8 @@ class TestExplorer:
             measure(variable, admin_user, at(DAY, 7), 1)
         query = {**self.query([phenols], [outlet], start=DAY, end=DAY), **self.query([ph], [entry], number=2)}
         exploration = engineer_client.get(reverse("explorer"), query).context["exploration"]
-        assert {(v.parameter.code, v.point.code) for v in exploration.variables} == {("Fenoles", "BA-4010"), ("pH", "BA-4001")}
+        variables = [result.variable for chart in exploration.charts for result in chart.results]
+        assert {(v.parameter.code, v.point.code) for v in variables} == {("Fenoles", "BA-4010"), ("pH", "BA-4001")}
 
     def test_blocks_keep_their_order_and_empty_ones_are_ignored(self, engineer_client, phenols_biota, phenols, ph, outlet, biota):
         Variable.objects.create(point=outlet, parameter=ph, source=biota)
@@ -441,7 +460,7 @@ class TestExplorer:
         Limit.objects.create(point=outlet, parameter=phenols, kind=Limit.Kind.DISCHARGE, max_value=0.2)
         Limit.objects.create(point=entry, parameter=phenols, kind=Limit.Kind.DESIGN, max_value=4)  # phenols are not asked there
         query = {**self.query([cod], [outlet, entry], start=DAY, end=DAY), **self.query([phenols], [outlet], number=2)}
-        [limit] = engineer_client.get(reverse("explorer"), query).context["exploration"].charts[0].chart["limits"]
+        [limit] = engineer_client.get(reverse("explorer"), query).context["exploration"].charts[0].figure.chart["limits"]
         assert limit["parameter"] == 1 and limit["text"].startswith("Fenoles · BA-4010")
 
     def test_the_options_of_a_block(self, engineer_client, phenols_biota, phenols, ph, ecolab):
@@ -451,24 +470,27 @@ class TestExplorer:
         assert f'name="p2-points" value="{other.pk}"' in html and 'name="p2-sources"' in html
         assert "BA-4010" not in html and "BIOTA" not in html
 
-    def test_export_of_several_parameters(self, admin_user, engineer_client, phenols_biota, phenols, ph, outlet, biota):
+    def test_each_chart_exports_its_own_data_and_the_page_nothing_else(self, admin_user, engineer_client, phenols_biota, phenols, ph, outlet, biota):
+        """Decided on 2026-12-03: no «Exportar a Excel» of the whole page, one per chart."""
         ph_biota = Variable.objects.create(point=outlet, parameter=ph, source=biota)
         measure(phenols_biota, admin_user, at(DAY, 7), 0.1)
         measure(ph_biota, admin_user, at(DAY, 7), 7.2)
-        response = engineer_client.get(reverse("explorer_export"), self.query([phenols, ph], [outlet], start=DAY, end=DAY))
-        assert response["Content-Disposition"] == 'attachment; filename="explorador_2_parametros_2026-10-19_2026-10-19.xlsx"'
-        book = load_workbook(io.BytesIO(b"".join(response.streaming_content)), read_only=True)
-        stats = list(book["Estadística"].iter_rows(values_only=True))
-        assert [row[:4] for row in stats[4:6]] == [("Fenoles", "mg/L", "BA-4010 · BIOTA", 1), ("pH", None, "BA-4010 · BIOTA", 1)]
-        assert sorted(row[3] for row in list(book["Mediciones"].iter_rows(values_only=True))[1:]) == ["Fenoles", "pH"]
+        query = self.query([phenols, ph], [outlet], start=DAY, end=DAY)
+        html = engineer_client.get(reverse("explorer"), query).content.decode()
+        assert html.count(">Exportar a Excel</a>") == 2
+        response = engineer_client.get(reverse("explorer"), {**query, "excel": "grafica-explorador-2"})
+        assert response["Content-Disposition"] == 'attachment; filename="ph_2026-10-19_2026-10-19.xlsx"'
+        rows = workbook_rows(response)
+        assert rows[0][0] == "pH · del 2026-10-19 al 2026-10-19"
+        assert rows[2] == ("Fecha", "Hora", "BA-4010 · BIOTA") and len(rows) == 4  # only the pH
+        assert (rows[3][0].date(), rows[3][1], rows[3][2]) == (DAY, "07:00", 7.2)
 
-    def test_an_invalid_export_goes_back_to_the_form(self, engineer_client, phenols):
-        response = engineer_client.get(reverse("explorer_export"), {"p1-parameter": phenols.pk})
-        assert response.status_code == 302 and response.url.startswith(reverse("explorer"))
+    def test_an_invalid_query_shows_the_form_instead_of_a_file(self, engineer_client, phenols_biota, phenols):
+        response = engineer_client.get(reverse("explorer"), {"p1-parameter": phenols.pk, "excel": "grafica-explorador-1"})
+        assert "Elige al menos un punto" in response.content.decode()
 
 
 class TestCapturerReadsNothing:
-    @pytest.mark.parametrize("name", ["explorer_options", "explorer_export"])
-    def test_explorer_data_is_forbidden(self, capturer_client, phenols_biota, phenols, outlet, name):
-        response = capturer_client.get(reverse(name), {"p1-parameter": phenols.pk, "p1-points": [outlet.pk]})
+    def test_explorer_data_is_forbidden(self, capturer_client, phenols_biota, phenols, outlet):
+        response = capturer_client.get(reverse("explorer_options"), {"p1-parameter": phenols.pk, "p1-points": [outlet.pk]})
         assert response.status_code == 403

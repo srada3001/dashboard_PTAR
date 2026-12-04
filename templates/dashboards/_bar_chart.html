@@ -1,16 +1,12 @@
 {% comment %}
 Bars drawn by static/js/charts.js (BarChart) from the data in the <script> that follows it: one bar
-per category, with its value and its share of the total. Context: chart, chart_id, title, image and
-image_title (the PNG's file name and title; it is downloaded or copied to the clipboard, as on every
-chart).
+per category, with its value and its share of the total. Context: figure (a charts.Figure) and
+title; its buttons are those of every chart.
 {% endcomment %}
-<figure class="grafica" data-chart="{{ chart_id }}" data-bars>
+<figure class="grafica" data-chart="{{ figure.id }}" data-bars>
   <div class="grafica__controles">
-    <div class="grafica__imagen" data-image="{{ image }}" data-image-title="{{ image_title }}">
-      <button type="button" class="boton boton--secundario boton--imagen" data-copy hidden>Copiar imagen</button>
-      <button type="button" class="boton boton--secundario boton--imagen" data-download>Descargar imagen</button>
-    </div>
+    {% include "dashboards/_chart_buttons.html" %}
   </div>
-  <div class="grafica__lienzo" data-canvas role="img" aria-label="Gráfica de barras de {{ title }}{% if chart.unit %} en {{ chart.unit }}{% endif %}; los valores están en la tabla."></div>
+  <div class="grafica__lienzo" data-canvas role="img" aria-label="Gráfica de barras de {{ title }}{% if figure.chart.unit %} en {{ figure.chart.unit }}{% endif %}; los valores están en la tabla y en su Excel."></div>
 </figure>
-{{ chart|json_script:chart_id }}
+{{ figure.chart|json_script:figure.id }}

@@ -19,12 +19,11 @@
 </form>
 
 <section class="tarjeta panel resumen">
-  <header class="panel__encabezado panel__encabezado--acciones">
+  <header class="panel__encabezado">
     <p class="ayuda">
       Del miércoles {{ first_day|date:"Y-m-d" }} al martes {{ last_day|date:"Y-m-d" }}{% if last_day > today %} · semana en curso, con datos hasta hoy{% endif %}
       · {{ panels|length }} gráfica{{ panels|length|pluralize }}
     </p>
-    {% if panels %}<a class="boton boton--secundario" href="{% url 'weekly_charts_export' %}?semana={{ first_day|date:'Y-m-d' }}">Exportar a Excel</a>{% endif %}
   </header>
 </section>
 
@@ -37,15 +36,15 @@
       {% endif %}
     </header>
 
-    {% if panel.columns %}
-      {% include "dashboards/_chart.html" with chart=panel.chart chart_id=panel.chart_id title=panel.item.title image=panel.image_name image_title=panel.image_title %}
+    {% if panel.chart.series %}
+      {% include "dashboards/_chart.html" with figure=panel.figure title=panel.item.title %}
     {% elif panel.item.items.all %}
       <p class="sin-datos">Sin datos en la semana.</p>
     {% else %}
       <p class="sin-datos">No tiene series configuradas.</p>
     {% endif %}
 
-    {% if panel.stale and panel.columns %}
+    {% if panel.stale and panel.chart.series %}
       <p class="ayuda panel__pie">
         Sin datos en la semana:
         {% for variable in panel.stale %}{{ variable.point }} · {% if panel.chart.parameters|length > 1 %}{{ variable.parameter.code }} · {% endif %}{{ variable.source }}{% if not forloop.last %}; {% endif %}{% endfor %}.
@@ -64,7 +63,7 @@
 {% endfor %}
 
 <p class="ayuda pie">
-  Cada valor es el promedio de las mediciones del día, escrito sobre su punto; el Excel de la semana tiene los mismos números.
+  Cada valor es el promedio de las mediciones del día, escrito sobre su punto; el Excel de cada gráfica tiene los mismos números.
   Los valores con «&lt;» o «&gt;» cuentan como su número, el peor caso: «&lt;0,1» como 0,1, y su promedio lleva el marcador vacío.
   Los valores dudosos del histórico no se grafican ni entran en los promedios hasta que alguien los revise.
   Las líneas punteadas son los límites vigentes de cada punto. La calificación de la semana del ICAV todavía no está en la app.

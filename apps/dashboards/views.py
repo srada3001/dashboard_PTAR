@@ -4,20 +4,29 @@ from urllib.parse import urlencode
 
 from django import forms
 from django.db.models import Max
-from django.contrib import messages
-from django.http import FileResponse
-from django.shortcuts import redirect, render
-from django.urls import reverse
+from django.http import FileResponse, Http404
+from django.shortcuts import render
 from django.utils import timezone
 
 from apps.accounts.permissions import reader_required
-from apps.exports.templatetags.exports import thousands
 from apps.measurements.models import Measurement
 
 from . import export, slop, weekly
-from .explorer import ExplorerForm, ParameterBlockForm, chosen_variables, explore
+from .explorer import ExplorerForm, ParameterBlockForm, explore
 from .models import MAX_POINTS
 from .panels import CHART_DAYS, DAILY_MEANS_FROM, DEFAULT_CHART_DAYS, build_cards
+
+
+def chart_excel(request, figures):
+    """A page asked for one of its charts in Excel (`excel`: the chart's id; the excel_url tag) answers
+    with the workbook of that chart alone (docs/REQUISITOS.md §7.1). Otherwise None: draw the page."""
+    wanted = request.GET.get("excel")
+    if wanted is None:
+        return None
+    for figure in figures:
+        if figure is not None and figure.id == wanted:
+            return FileResponse(export.workbook(figure), as_attachment=True, filename=f"{figure.name}.xlsx")
+    raise Http404("Esa gráfica no está en la página.")
 
 
 class WindowForm(forms.Form):
@@ -51,7 +60,10 @@ def important_variables(request):
     """Phenols, temperature, pH, SST and G&A, as configured in the admin (docs/REQUISITOS.md §7.1)."""
     form = WindowForm(request.GET or None)
     last_day, chart_days = form.window()
-    context = {"form": form, "cards": build_cards(last_day, chart_days), "last_day": last_day}
+    cards = build_cards(last_day, chart_days)
+    if excel := chart_excel(request, [card.figure for card in cards]):
+        return excel
+    context = {"form": form, "cards": cards, "last_day": last_day}
 
     # Before the capture starts (phase 3) the newest data are some days old: say so, and offer them.
     newest = Measurement.objects.filter(suspect=False, taken_at__lt=timezone.now()).aggregate(newest=Max("taken_at"))["newest"]
@@ -68,9 +80,9 @@ def explorer(request):
     """Parameters, each at its points and sources, with descriptive statistics (§7.2)."""
     form = ExplorerForm(request.GET or None)
     exploration = explore(form) if form.is_bound and form.is_valid() else None
-    return render(request, "dashboards/explorer.html", {
-        "form": form, "exploration": exploration, "max_points": MAX_POINTS, "query": request.GET.urlencode(),
-    })
+    if exploration and (excel := chart_excel(request, [chart.figure for chart in exploration.charts])):
+        return excel
+    return render(request, "dashboards/explorer.html", {"form": form, "exploration": exploration, "max_points": MAX_POINTS})
 
 
 @reader_required
@@ -82,25 +94,6 @@ def explorer_options(request):
     # Unbound: a parameter just chosen is not an error for having no points yet.
     form = ParameterBlockForm(prefix=prefix, initial={f"{prefix}-parameter": request.GET.get(f"{prefix}-parameter")})
     return render(request, "dashboards/_explorer_options.html", {"form": form, "max_points": MAX_POINTS})
-
-
-@reader_required
-def explorer_export(request):
-    """What the explorer shows, as an Excel workbook."""
-    form = ExplorerForm(request.GET or None)
-    if not (form.is_bound and form.is_valid()):
-        return redirect(f"{reverse('explorer')}?{request.GET.urlencode()}")
-    data = form.cleaned_data
-    total = export.measurement_count(chosen_variables(form.selections()), data["start"], data["end"])
-    if total > export.MAX_AT_ONCE:
-        messages.error(request, (
-            f"Son {thousands(total)} mediciones; al momento se descargan hasta {thousands(export.MAX_AT_ONCE)}. "
-            "Acorta las fechas o elige menos series. El archivo semanal de Exportaciones, del administrador, "
-            "tiene todos los datos."
-        ))
-        return redirect(f"{reverse('explorer')}?{request.GET.urlencode()}")
-    exploration = explore(form)
-    return FileResponse(export.workbook(exploration), as_attachment=True, filename=export.filename(exploration))
 
 
 def chosen_week(request):
@@ -118,6 +111,9 @@ def chosen_week(request):
 def weekly_charts(request):
     """The weekly charts of the ICAV report, from Wednesday to Tuesday (docs/REQUISITOS.md §7.3)."""
     first_day = chosen_week(request)
+    panels = weekly.build_panels(first_day)
+    if excel := chart_excel(request, [panel.figure for panel in panels]):
+        return excel
     today = timezone.localdate()
     next_week = first_day + weekly.WEEK
     return render(request, "dashboards/weekly.html", {
@@ -127,17 +123,8 @@ def weekly_charts(request):
         "next_week": next_week if next_week <= today else None,
         "last_full": weekly.last_full_week(today),
         "today": today,
-        "panels": weekly.build_panels(first_day),
+        "panels": panels,
     })
-
-
-@reader_required
-def weekly_charts_export(request):
-    """The week's charts as an Excel workbook: one sheet per chart, the daily means."""
-    first_day = chosen_week(request)
-    return FileResponse(
-        weekly.workbook(weekly.build_panels(first_day), first_day), as_attachment=True, filename=weekly.filename(first_day)
-    )
 
 
 def chosen_day(request):
@@ -154,10 +141,13 @@ def chosen_day(request):
 def slop_report(request):
     """The daily SLOP report of the shift chief, from ROMSS's movements (docs/REQUISITOS.md §7.4)."""
     day = chosen_day(request)
+    report = slop.build_report(day)
+    if excel := chart_excel(request, report.figures.values()):
+        return excel
     today = timezone.localdate()
     following = day + slop.DAY
     return render(request, "dashboards/slop.html", {
-        "report": slop.build_report(day),
+        "report": report,
         "previous_day": day - slop.DAY,
         "next_day": following if following <= today else None,
         "yesterday": today - slop.DAY,

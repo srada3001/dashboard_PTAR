@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 from apps.catalog.models import Limit, Variable
 
-from .charts import chart_data, image, point_color, source_shapes
+from .charts import Figure, chart_data, figure, point_color, source_shapes
 from .models import ImportantVariable
 from .stats import (
     Description,
@@ -49,8 +49,7 @@ class Card:
     rows: list = field(default_factory=list)
     # Series with nothing in the chart nor in the last 30 days: (variable, last value or None).
     stale: list = field(default_factory=list)
-    chart: dict | None = None
-    image: tuple = ("", "")  # (file name, title) of the chart downloaded as a PNG
+    figure: Figure | None = None
 
     parameters: list = field(default_factory=list)
 
@@ -63,10 +62,6 @@ class Card:
         """"SST, SS": the parameters of the card, when they are not already its title."""
         codes = ", ".join(parameter.code for parameter in self.parameters)
         return "" if codes == self.item.title else codes
-
-    @property
-    def chart_id(self):
-        return f"grafica-{self.item.pk}"
 
 
 def unique(items):
@@ -113,8 +108,8 @@ def build_card(item, last_day, chart_days):
         ))
 
     period = Period.DAY if chart_days >= DAILY_MEANS_FROM else None
-    card.chart = chart_data(parameters, points, variables, chart_samples, books, chart_first, last_day, period)
-    card.image = image(item.title, card.unit, chart_first, last_day)
+    chart = chart_data(parameters, points, variables, chart_samples, books, chart_first, last_day, period)
+    card.figure = figure(f"grafica-{item.pk}", chart, item.title, chart_first, last_day)
     return card
 
 

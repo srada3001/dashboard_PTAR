@@ -9,6 +9,7 @@ explorer, §7.2): each one is drawn with its own line dash.
 
 import calendar
 import datetime
+from dataclasses import dataclass
 
 from django.utils import timezone
 from django.utils.text import slugify
@@ -50,12 +51,26 @@ def epoch(moment):
     return calendar.timegm(moment.timetuple())
 
 
-def image(label, unit, first_day, last_day):
-    """(file name, title) of a chart downloaded as a PNG: 'fenoles_2026-09-27_2026-10-26.png' and
-    'Fenoles (mg/L) · del 2026-09-27 al 2026-10-26'."""
-    name = f"{slugify(label) or 'grafica'}_{first_day:%Y-%m-%d}_{last_day:%Y-%m-%d}.png"
-    unit = f" ({unit})" if unit else ""
-    return name, f"{label}{unit} · del {first_day:%Y-%m-%d} al {last_day:%Y-%m-%d}"
+@dataclass
+class Figure:
+    """A chart of a page and what its buttons download (docs/REQUISITOS.md §7.1): `chart` is what
+    charts.js draws and `id` the id of those data in the page; `title` heads its image and its Excel
+    workbook, and `name` is the file name of both, without the extension."""
+
+    id: str
+    chart: dict
+    title: str
+    name: str
+
+
+def figure(id, chart, label, first_day, last_day):
+    """A chart between two days: 'Fenoles (mg/L) · del 2026-09-27 al 2026-10-26', downloaded as
+    'fenoles_2026-09-27_2026-10-26.png' and '.xlsx'."""
+    unit = f" ({chart['unit']})" if chart["unit"] else ""
+    return Figure(
+        id, chart, f"{label}{unit} · del {first_day:%Y-%m-%d} al {last_day:%Y-%m-%d}",
+        f"{slugify(label) or 'grafica'}_{first_day:%Y-%m-%d}_{last_day:%Y-%m-%d}",
+    )
 
 
 def bounds_text(low, high, unit=""):

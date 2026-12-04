@@ -1,8 +1,7 @@
-"""The ICAV charts: weeks from Wednesday to Tuesday, daily means, configuration and export (docs/REQUISITOS.md §7.3)."""
+"""The ICAV charts: weeks from Wednesday to Tuesday, daily means, configuration and the Excel of each chart (docs/REQUISITOS.md §7.3)."""
 
 import datetime
 import importlib
-import io
 import json
 import re
 
@@ -10,7 +9,6 @@ import pytest
 from django.apps import apps as django_apps
 from django.urls import reverse
 from django.utils import timezone
-from openpyxl import load_workbook
 
 from apps.catalog.models import Limit, Parameter, SamplingPoint, Source, Variable
 from apps.core.models import AuditEntry
@@ -19,7 +17,7 @@ from apps.dashboards.charts import epoch
 from apps.dashboards.models import MAX_POINTS, WeeklyChart, WeeklyChartVariable
 from apps.measurements.models import TimePrecision
 
-from .test_dashboards import at, measure
+from .test_dashboards import at, measure, workbook_rows
 
 pytestmark = pytest.mark.django_db
 
@@ -53,6 +51,11 @@ def chart(phenols_biota, phenols_lab):
 def only_panel(first_day=WEDNESDAY):
     [panel] = weekly.build_panels(first_day)
     return panel
+
+
+def means(panel, series=0):
+    """{day: [mean, count, how many with «<» or «>»]} of a series of the panel's chart."""
+    return {datetime.datetime.fromtimestamp(t, datetime.UTC).date(): row for t, *row in panel.chart["series"][series]["data"]}
 
 
 class TestWeeks:
@@ -89,9 +92,7 @@ class TestDailyMeans:
     def test_one_value_per_day_the_mean_of_its_measurements(self, chart, phenols_biota, admin_user):
         measure(phenols_biota, admin_user, at(WEDNESDAY, 7), 0.1)
         measure(phenols_biota, admin_user, at(WEDNESDAY, 16), 0.3)
-        panel = only_panel()
-        means = panel.columns[0].means
-        assert means[WEDNESDAY].mean == pytest.approx(0.2) and means[WEDNESDAY].n == 2
+        assert means(only_panel()) == {WEDNESDAY: [pytest.approx(0.2), 2, 0]}
 
     def test_only_the_days_from_wednesday_to_tuesday(self, chart, phenols_biota, admin_user):
         """From the start of Wednesday to the end of Tuesday."""
@@ -100,43 +101,41 @@ class TestDailyMeans:
         measure(phenols_biota, admin_user, at(TUESDAY, 23, 59), 2)
         measure(phenols_biota, admin_user, at(day(7), 0), 9)  # next Wednesday
         panel = only_panel()
-        assert {d: b.mean for d, b in panel.columns[0].means.items()} == {WEDNESDAY: 1, TUESDAY: 2}
+        assert {d: row[0] for d, row in means(panel).items()} == {WEDNESDAY: 1, TUESDAY: 2}
         assert panel.days[0] == WEDNESDAY and panel.days[-1] == TUESDAY and len(panel.days) == 7
 
     def test_a_sample_known_only_by_its_day_counts_in_that_day(self, chart, phenols_lab, admin_user):
         measure(phenols_lab, admin_user, at(day(2)), 0.15, precision=TimePrecision.DAY)
         panel = only_panel()
-        assert panel.columns[0].variable == phenols_lab
-        assert list(panel.columns[0].means) == [day(2)]
+        assert [s["name"] for s in panel.chart["series"]] == ["BA-4010 · Labviewer"]
+        assert list(means(panel)) == [day(2)]
 
     def test_qualified_values_count_as_their_number_and_are_marked(self, chart, phenols_biota, admin_user):
         measure(phenols_biota, admin_user, at(WEDNESDAY, 7), 0.1, qualifier="<")
         measure(phenols_biota, admin_user, at(WEDNESDAY, 16), 0.3)
-        bucket = only_panel().columns[0].means[WEDNESDAY]
-        assert bucket.mean == pytest.approx(0.2) and bucket.qualified == 1
+        assert means(only_panel()) == {WEDNESDAY: [pytest.approx(0.2), 2, 1]}
 
     def test_suspect_values_are_left_out(self, chart, phenols_biota, admin_user):
         measure(phenols_biota, admin_user, at(WEDNESDAY, 7), 0.1)
         measure(phenols_biota, admin_user, at(WEDNESDAY, 16), 73, suspect=True)
-        assert only_panel().columns[0].means[WEDNESDAY].mean == pytest.approx(0.1)
+        assert means(only_panel()) == {WEDNESDAY: [pytest.approx(0.1), 1, 0]}
 
     def test_a_day_without_data_is_a_gap_not_a_value(self, chart, phenols_biota, admin_user):
         measure(phenols_biota, admin_user, at(WEDNESDAY, 7), 0.1)
         measure(phenols_biota, admin_user, at(day(2), 7), 0.2)
         panel = only_panel()
-        rows = dict(panel.rows())
-        assert rows[day(1)] == [None] and len(rows) == 7
+        assert list(means(panel)) == [WEDNESDAY, day(2)]  # nothing on Thursday
         assert panel.chart["gap"] is not None  # charts.js breaks the line at a missing day
 
     def test_series_without_data_are_listed_apart(self, chart, phenols_biota, phenols_lab, admin_user):
         measure(phenols_biota, admin_user, at(WEDNESDAY, 7), 0.1)
         panel = only_panel()
-        assert [c.variable for c in panel.columns] == [phenols_biota]
+        assert [s["name"] for s in panel.chart["series"]] == ["BA-4010 · BIOTA"]
         assert panel.stale == [phenols_lab]
 
     def test_no_data_at_all_is_no_chart(self, chart):
         panel = only_panel()
-        assert panel.columns == [] and len(panel.stale) == 2
+        assert panel.chart["series"] == [] and len(panel.stale) == 2
 
 
 class TestChart:
@@ -164,7 +163,7 @@ class TestChart:
             measure(variable, admin_user, at(WEDNESDAY, 7), 50 + order)
         panel = only_panel()
         assert [p["code"] for p in panel.chart["parameters"]] == ["N total", "N-NH3"]
-        assert [c.name for c in panel.columns] == ["N total · BA-4010 · BIOTA", "N-NH3 · BA-4010 · BIOTA"]
+        assert [s["name"] for s in panel.chart["series"]] == ["N total · BA-4010 · BIOTA", "N-NH3 · BA-4010 · BIOTA"]
 
     def test_the_limit_in_force_is_drawn(self, chart, phenols_biota, outlet, phenols, admin_user):
         Limit.objects.create(point=outlet, parameter=phenols, kind=Limit.Kind.DISCHARGE, max_value=0.2)
@@ -191,10 +190,12 @@ class TestPage:
         data = json.loads(re.search(r'<script id="grafica-icav-\d+" type="application/json">(.*?)</script>', html).group(1))
         assert data["period"] == "day" and data["valueLabels"]
         assert data["series"][0]["data"][0][1] == pytest.approx(0.15)  # the day's mean
-        # Its image, downloaded or copied, with the dates as the chart writes them.
+        # Its image, downloaded or copied, with the dates as the chart writes them, and its Excel; no
+        # Excel of the whole week (decided on 2026-12-03).
         assert 'data-image="icav_2026-10-21_fenoles.png"' in html
         assert 'data-image-title="Fenoles (mg/L) · semana del 21/10/2026 al 27/10/2026"' in html
         assert "data-download>Descargar imagen</button>" in html and "data-copy hidden>Copiar imagen</button>" in html
+        assert html.count(">Exportar a Excel</a>") == 1 and f'excel=grafica-icav-{chart.pk}"' in html
 
     def test_the_menu_has_the_tab(self, engineer_client, chart):
         assert ">ICAV</a>" in engineer_client.get(reverse("important_variables")).content.decode()
@@ -206,29 +207,25 @@ class TestPage:
 
 
 class TestExport:
-    def test_one_sheet_per_chart_with_the_daily_means(self, engineer_client, chart, phenols_biota, admin_user):
+    def test_a_chart_alone_with_every_day_of_the_week(self, engineer_client, chart, phenols_biota, ph, outlet, biota, admin_user):
+        """«Exportar a Excel» of a chart (decided on 2026-12-03): nothing of the other charts."""
+        ph_biota = Variable.objects.create(point=outlet, parameter=ph, source=biota)
+        WeeklyChartVariable.objects.create(chart=WeeklyChart.objects.create(title="pH", order=2), variable=ph_biota, order=1)
+        measure(ph_biota, admin_user, at(WEDNESDAY, 7), 7.2)
         measure(phenols_biota, admin_user, at(WEDNESDAY, 7), 0.1, qualifier="<")
         measure(phenols_biota, admin_user, at(WEDNESDAY, 16), 0.3)
-        response = engineer_client.get(reverse("weekly_charts_export"), {"semana": day(4).isoformat()})
-        assert response["Content-Disposition"].endswith('filename="icav_semana_2026-10-21.xlsx"')
-        book = load_workbook(io.BytesIO(b"".join(response.streaming_content)))
-        assert book.sheetnames == ["Fenoles"]
-        rows = list(book["Fenoles"].iter_rows(values_only=True))
-        assert rows[0][0] == "Fenoles (mg/L)"
-        assert rows[1][1].date() == WEDNESDAY and rows[1][3].date() == TUESDAY
-        assert rows[3][:2] == ("Día", "BA-4010 · BIOTA")
-        assert rows[4][0].date() == WEDNESDAY and rows[4][1] == pytest.approx(0.2)
-        assert rows[5][1] is None  # Thursday: no data
-        assert rows[10][0].date() == TUESDAY
-        notes = " ".join(str(r[0]) for r in rows[12:] if r and r[0])
-        assert "BA-4010 · BIOTA, 2026-10-21" in notes  # the mean with "<"
-        assert "Sin datos en la semana: BA-4010 · Fenoles · Labviewer" in notes
-
-    def test_sheet_names_are_valid_and_unique(self):
-        taken = set()
-        assert weekly.sheet_title("Sulfatos: separadores/PTAR [mg/L]", taken) == "Sulfatos separadores PTAR mg L"
-        assert weekly.sheet_title("Fenoles", taken) == "Fenoles"
-        assert weekly.sheet_title("fenoles", taken) == "fenoles (2)"
+        query = {"semana": day(4).isoformat(), "excel": f"grafica-icav-{chart.pk}"}
+        response = engineer_client.get(reverse("weekly_charts"), query)
+        assert response["Content-Disposition"].endswith('filename="icav_2026-10-21_fenoles.xlsx"')
+        rows = workbook_rows(response)
+        assert rows[0][0] == "Fenoles (mg/L) · semana del 21/10/2026 al 27/10/2026"
+        assert rows[2] == ("Día", "BA-4010 · BIOTA")  # its series with data, not the pH
+        assert [row[0].date() for row in rows[3:10]] == [day(n) for n in range(7)]
+        assert rows[3][1] == pytest.approx(0.2) and rows[4][1] is None  # Thursday: no data
+        assert [row[0] for row in rows[11:]] == [
+            "Promedios diarios.",
+            "Promedios que incluyen valores con «<» o «>», que cuentan como su número (el peor caso): BA-4010 · BIOTA, 2026-10-21.",
+        ]
 
 
 class TestAdmin:

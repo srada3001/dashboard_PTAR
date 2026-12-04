@@ -5,7 +5,7 @@ from django.urls import reverse
 
 pytestmark = pytest.mark.django_db
 
-READING_PAGES = ["important_variables", "explorer", "weekly_charts", "weekly_charts_export", "slop_report", "slop_export"]
+READING_PAGES = ["important_variables", "explorer", "weekly_charts", "slop_report", "slop_export"]
 
 
 class TestHome:
@@ -23,6 +23,10 @@ class TestCapturerReadsNothing:
         response = capturer_client.get(reverse(page))
         assert response.status_code == 403
         assert "Sin acceso" in response.content.decode()
+
+    @pytest.mark.parametrize("page", ["important_variables", "explorer", "weekly_charts", "slop_report"])
+    def test_nor_the_excel_of_a_chart(self, capturer_client, page):
+        assert capturer_client.get(reverse(page), {"excel": "grafica-1"}).status_code == 403
 
     def test_menu_only_shows_capture(self, capturer_client):
         page = capturer_client.get(reverse("capture_index")).content.decode()
