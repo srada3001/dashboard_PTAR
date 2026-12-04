@@ -14,18 +14,16 @@
     <input id="semana" type="date" name="semana" value="{{ first_day|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" required>
   </div>
   {% if next_week %}<a class="boton boton--secundario" href="?semana={{ next_week|date:'Y-m-d' }}" aria-label="Semana siguiente">→</a>{% endif %}
-  {% if first_day != last_full %}<a class="enlace-hoy" href="?">Última semana completa</a>{% endif %}
   <noscript><button type="submit" class="boton boton--secundario">Ver</button></noscript>
-</form>
-
-<section class="tarjeta panel resumen">
-  <header class="panel__encabezado">
-    <p class="ayuda">
-      Del miércoles {{ first_day|date:"Y-m-d" }} al martes {{ last_day|date:"Y-m-d" }}{% if last_day > today %} · semana en curso, con datos hasta hoy{% endif %}
-      · {{ panels|length }} gráfica{{ panels|length|pluralize }}
+  <div class="semana">
+    <span class="semana__dias">Miércoles a martes</span>
+    <p class="semana__rango">
+      <span>{% if first_day.year != last_day.year %}{{ first_day|date:"j \d\e F \d\e Y" }}{% elif first_day.month != last_day.month %}{{ first_day|date:"j \d\e F" }}{% else %}{{ first_day|date:"j" }}{% endif %} – {{ last_day|date:"j \d\e F \d\e Y" }}</span>
+      {% if last_day > today %}<span class="semana__estado">En curso · datos hasta hoy</span>{% endif %}
     </p>
-  </header>
-</section>
+  </div>
+  {% if first_day != last_full %}<a class="enlace-hoy" href="?">Última semana completa</a>{% endif %}
+</form>
 
 {% for panel in panels %}
   <section class="tarjeta panel" aria-labelledby="icav-{{ panel.item.pk }}">

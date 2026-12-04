@@ -77,7 +77,7 @@ class TestWeeks:
         assert response.context["previous_week"] == WEDNESDAY - weekly.WEEK
         assert response.context["next_week"] == WEDNESDAY + weekly.WEEK
         html = response.content.decode()
-        assert "Del miércoles 2026-10-21 al martes 2026-10-27" in html
+        assert "<span>21 – 27 de octubre de 2026</span>" in html
 
     def test_a_wrong_or_future_day_falls_back(self, engineer_client, chart):
         today = timezone.localdate()
